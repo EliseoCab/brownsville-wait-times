@@ -12,6 +12,10 @@ if [[ -f data/bwt.xml ]]; then
 fi
 cp -R gateway bm veterans los-indios all-ports privacy _site/
 cp icons/icon-192.png icons/icon-512.png icons/apple-touch-icon.png icons/favicon-32.png icons/favicon.ico _site/icons/
+# Root copies so crawlers and browsers that request /favicon.ico and
+# /apple-touch-icon.png without reading HTML do not 404.
+cp icons/favicon.ico icons/favicon-32.png icons/apple-touch-icon.png _site/
+cp icons/apple-touch-icon.png _site/apple-touch-icon-precomposed.png
 cp data/bwt.xml _site/data/bwt.xml
 if [[ -f data/bwt-all.xml ]]; then
   cp data/bwt-all.xml _site/data/bwt-all.xml
