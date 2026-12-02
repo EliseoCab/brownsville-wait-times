@@ -1,6 +1,6 @@
 <border_wait_time>
-  <last_updated_date>2026-12-1</last_updated_date>
-  <last_updated_time>06:55:44</last_updated_time>
+  <last_updated_date>2026-12-2</last_updated_date>
+  <last_updated_time>05:40:34</last_updated_time>
   <number_of_ports>85</number_of_ports>
   <port>
     <port_number>070801</port_number>
@@ -8,7 +8,7 @@
     <port_name>Alexandria Bay</port_name>
     <crossing_name>Thousand Islands Bridge</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -71,7 +71,7 @@
     <port_name>Blaine</port_name>
     <crossing_name>Pacific Highway</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -79,13 +79,13 @@
     <commercial_vehicle_lanes>
       <maximum_lanes>3</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 3:00 am PST</update_time>
-        <delay_minutes>40</delay_minutes>
-        <lanes_open>1</lanes_open>
+        <operational_status>Update Pending</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </standard_lanes>
       <FAST_lanes>
-        <operational_status>Lanes Closed</operational_status>
+        <operational_status>Update Pending</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -94,19 +94,19 @@
     <passenger_vehicle_lanes>
       <maximum_lanes>7</maximum_lanes>
       <standard_lanes>
-        <operational_status>no delay</operational_status>
-        <update_time>At 3:00 am PST</update_time>
-        <delay_minutes>5</delay_minutes>
-        <lanes_open>1</lanes_open>
+        <operational_status>Update Pending</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>Lanes Closed</operational_status>
+        <operational_status>Update Pending</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>Lanes Closed</operational_status>
+        <operational_status>Update Pending</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -115,13 +115,13 @@
     <pedestrian_lanes>
       <maximum_lanes>N/A</maximum_lanes>
       <standard_lanes>
-        <operational_status>N/A</operational_status>
+        <operational_status>Update Pending</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </standard_lanes>
       <ready_lanes>
-        <operational_status>N/A</operational_status>
+        <operational_status>Update Pending</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -134,7 +134,7 @@
     <port_name>Blaine</port_name>
     <crossing_name>Peace Arch</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -142,13 +142,13 @@
     <commercial_vehicle_lanes>
       <maximum_lanes>N/A</maximum_lanes>
       <standard_lanes>
-        <operational_status>N/A</operational_status>
+        <operational_status>Update Pending</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </standard_lanes>
       <FAST_lanes>
-        <operational_status>N/A</operational_status>
+        <operational_status>Update Pending</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -157,19 +157,19 @@
     <passenger_vehicle_lanes>
       <maximum_lanes>10</maximum_lanes>
       <standard_lanes>
-        <operational_status>no delay</operational_status>
-        <update_time>At 5:00 am PST</update_time>
-        <delay_minutes>5</delay_minutes>
-        <lanes_open>1</lanes_open>
+        <operational_status>Update Pending</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>Lanes Closed</operational_status>
+        <operational_status>Update Pending</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>Lanes Closed</operational_status>
+        <operational_status>Update Pending</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -178,13 +178,13 @@
     <pedestrian_lanes>
       <maximum_lanes>N/A</maximum_lanes>
       <standard_lanes>
-        <operational_status>N/A</operational_status>
+        <operational_status>Update Pending</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </standard_lanes>
       <ready_lanes>
-        <operational_status>N/A</operational_status>
+        <operational_status>Update Pending</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -197,7 +197,7 @@
     <port_name>Blaine</port_name>
     <crossing_name>Point Roberts</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -260,7 +260,7 @@
     <port_name>Buffalo/Niagara Falls</port_name>
     <crossing_name>Lewiston Bridge</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Bluetooth</commercial_automation_type>
     <passenger_automation_type>Bluetooth</passenger_automation_type>
@@ -269,8 +269,8 @@
       <maximum_lanes>4</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:47 am EST</update_time>
-        <delay_minutes>1</delay_minutes>
+        <update_time>At 5:37 am EST</update_time>
+        <delay_minutes>2</delay_minutes>
         <lanes_open>2</lanes_open>
       </standard_lanes>
       <FAST_lanes>
@@ -284,15 +284,15 @@
       <maximum_lanes>8</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:47 am EST</update_time>
+        <update_time>At 5:37 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>no delay</operational_status>
-        <update_time>At 6:47 am EST</update_time>
-        <delay_minutes>0</delay_minutes>
-        <lanes_open>1</lanes_open>
+        <operational_status>Lanes Closed</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
         <operational_status>N/A</operational_status>
@@ -323,7 +323,7 @@
     <port_name>Buffalo/Niagara Falls</port_name>
     <crossing_name>Peace Bridge</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Bluetooth</commercial_automation_type>
     <passenger_automation_type>Bluetooth</passenger_automation_type>
@@ -332,8 +332,8 @@
       <maximum_lanes>8</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:47 am EST</update_time>
-        <delay_minutes>2</delay_minutes>
+        <update_time>At 5:37 am EST</update_time>
+        <delay_minutes>3</delay_minutes>
         <lanes_open>4</lanes_open>
       </standard_lanes>
       <FAST_lanes>
@@ -347,15 +347,15 @@
       <maximum_lanes>17</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:47 am EST</update_time>
+        <update_time>At 5:37 am EST</update_time>
         <delay_minutes>2</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>Lanes Closed</operational_status>
-        <update_time />
-        <delay_minutes />
-        <lanes_open />
+        <operational_status>no delay</operational_status>
+        <update_time>At 5:37 am EST</update_time>
+        <delay_minutes>0</delay_minutes>
+        <lanes_open>1</lanes_open>
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
         <operational_status>Lanes Closed</operational_status>
@@ -387,7 +387,7 @@
     <port_name>Buffalo/Niagara Falls</port_name>
     <crossing_name>Rainbow Bridge</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Bluetooth</passenger_automation_type>
@@ -411,8 +411,8 @@
       <maximum_lanes>16</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:47 am EST</update_time>
-        <delay_minutes>3</delay_minutes>
+        <update_time>At 5:37 am EST</update_time>
+        <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
@@ -451,7 +451,7 @@
     <port_name>Buffalo/Niagara Falls</port_name>
     <crossing_name>Whirlpool Bridge</crossing_name>
     <hours>7 am-11 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -514,7 +514,7 @@
     <port_name>Calais</port_name>
     <crossing_name>Ferry Point</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -538,7 +538,7 @@
       <maximum_lanes>2</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 11:00 pm EST</update_time>
+        <update_time>At 5:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -577,7 +577,7 @@
     <port_name>Calais</port_name>
     <crossing_name>International Avenue</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -586,7 +586,7 @@
       <maximum_lanes>3</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 11:00 pm EST</update_time>
+        <update_time>At 5:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -601,7 +601,7 @@
       <maximum_lanes>6</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 11:00 pm EST</update_time>
+        <update_time>At 5:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -640,7 +640,7 @@
     <port_name>Calais</port_name>
     <crossing_name>Milltown</crossing_name>
     <hours>8 am-4 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -703,7 +703,7 @@
     <port_name>Champlain</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -727,15 +727,15 @@
       <maximum_lanes>10</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
+        <update_time>At 5:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
-        <delay_minutes>0</delay_minutes>
-        <lanes_open>1</lanes_open>
+        <operational_status>Lanes Closed</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
         <operational_status>N/A</operational_status>
@@ -766,7 +766,7 @@
     <port_name>Derby Line</port_name>
     <crossing_name>Derby Line I-91</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -829,7 +829,7 @@
     <port_name>Detroit</port_name>
     <crossing_name>Ambassador Bridge</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -837,9 +837,9 @@
     <commercial_vehicle_lanes>
       <maximum_lanes>13</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
-        <delay_minutes>10</delay_minutes>
+        <operational_status>no delay</operational_status>
+        <update_time>At 5:00 am EST</update_time>
+        <delay_minutes>0</delay_minutes>
         <lanes_open>4</lanes_open>
       </standard_lanes>
       <FAST_lanes>
@@ -853,15 +853,15 @@
       <maximum_lanes>18</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
-        <delay_minutes>5</delay_minutes>
+        <update_time>At 5:00 am EST</update_time>
+        <delay_minutes>0</delay_minutes>
         <lanes_open>2</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
-        <delay_minutes>5</delay_minutes>
-        <lanes_open>3</lanes_open>
+        <operational_status>Lanes Closed</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
         <operational_status>Lanes Closed</operational_status>
@@ -893,7 +893,7 @@
     <port_name>Detroit</port_name>
     <crossing_name>Gordie Howe International Bridge </crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -902,8 +902,8 @@
       <maximum_lanes>15</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
-        <delay_minutes>5</delay_minutes>
+        <update_time>At 5:00 am EST</update_time>
+        <delay_minutes>0</delay_minutes>
         <lanes_open>4</lanes_open>
       </standard_lanes>
       <FAST_lanes>
@@ -916,16 +916,16 @@
     <passenger_vehicle_lanes>
       <maximum_lanes>21</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
-        <delay_minutes>10</delay_minutes>
-        <lanes_open>2</lanes_open>
+        <operational_status>no delay</operational_status>
+        <update_time>At 5:00 am EST</update_time>
+        <delay_minutes>0</delay_minutes>
+        <lanes_open>3</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
-        <delay_minutes>10</delay_minutes>
-        <lanes_open>3</lanes_open>
+        <operational_status>Lanes Closed</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
         <operational_status>Lanes Closed</operational_status>
@@ -956,7 +956,7 @@
     <port_name>Detroit</port_name>
     <crossing_name>Windsor Tunnel</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -964,10 +964,10 @@
     <commercial_vehicle_lanes>
       <maximum_lanes>1</maximum_lanes>
       <standard_lanes>
-        <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
-        <delay_minutes>5</delay_minutes>
-        <lanes_open>1</lanes_open>
+        <operational_status>Lanes Closed</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </standard_lanes>
       <FAST_lanes>
         <operational_status>N/A</operational_status>
@@ -980,15 +980,15 @@
       <maximum_lanes>10</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
-        <delay_minutes>5</delay_minutes>
+        <update_time>At 5:00 am EST</update_time>
+        <delay_minutes>0</delay_minutes>
         <lanes_open>3</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
-        <delay_minutes>5</delay_minutes>
-        <lanes_open>1</lanes_open>
+        <operational_status>Lanes Closed</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
         <operational_status>Lanes Closed</operational_status>
@@ -1020,7 +1020,7 @@
     <port_name>Highgate Springs</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1083,7 +1083,7 @@
     <port_name>Houlton</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1092,7 +1092,7 @@
       <maximum_lanes>2</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 7:00 am EST</update_time>
+        <update_time>At 5:00 am EST</update_time>
         <delay_minutes>5</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -1107,8 +1107,8 @@
       <maximum_lanes>5</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 7:00 am EST</update_time>
-        <delay_minutes>2</delay_minutes>
+        <update_time>At 5:00 am EST</update_time>
+        <delay_minutes>1</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
@@ -1146,7 +1146,7 @@
     <port_name>International Falls</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1155,7 +1155,7 @@
       <maximum_lanes>1</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
+        <update_time>At 6:00 am CST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -1170,7 +1170,7 @@
       <maximum_lanes>3</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
+        <update_time>At 6:00 am CST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -1209,7 +1209,7 @@
     <port_name>Jackman</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1218,7 +1218,7 @@
       <maximum_lanes>2</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 8:00 am EST</update_time>
+        <update_time>At 6:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -1233,7 +1233,7 @@
       <maximum_lanes>3</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 8:00 am EST</update_time>
+        <update_time>At 6:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -1272,7 +1272,7 @@
     <port_name>Lynden</port_name>
     <crossing_name />
     <hours>8 am-Midnight</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1335,7 +1335,7 @@
     <port_name>Madawaska</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1344,8 +1344,8 @@
       <maximum_lanes>3</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 7:00 am EST</update_time>
-        <delay_minutes>2</delay_minutes>
+        <update_time>At 5:00 am EST</update_time>
+        <delay_minutes>3</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <FAST_lanes>
@@ -1359,8 +1359,8 @@
       <maximum_lanes>3</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 7:00 am EST</update_time>
-        <delay_minutes>3</delay_minutes>
+        <update_time>At 5:00 am EST</update_time>
+        <delay_minutes>1</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
@@ -1398,7 +1398,7 @@
     <port_name>Massena</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1407,7 +1407,7 @@
       <maximum_lanes>3</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
+        <update_time>At 7:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -1422,7 +1422,7 @@
       <maximum_lanes>6</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
+        <update_time>At 7:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>2</lanes_open>
       </standard_lanes>
@@ -1461,7 +1461,7 @@
     <port_name>Norton</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1524,7 +1524,7 @@
     <port_name>Ogdensburg</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1533,7 +1533,7 @@
       <maximum_lanes>2</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 8:00 am EST</update_time>
+        <update_time>At 7:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -1548,7 +1548,7 @@
       <maximum_lanes>5</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 8:00 am EST</update_time>
+        <update_time>At 7:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -1587,7 +1587,7 @@
     <port_name>Pembina</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1595,13 +1595,13 @@
     <commercial_vehicle_lanes>
       <maximum_lanes>4</maximum_lanes>
       <standard_lanes>
-        <operational_status>Update Pending</operational_status>
-        <update_time />
-        <delay_minutes />
-        <lanes_open />
+        <operational_status>no delay</operational_status>
+        <update_time>At 4:00 am CST</update_time>
+        <delay_minutes>0</delay_minutes>
+        <lanes_open>1</lanes_open>
       </standard_lanes>
       <FAST_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>N/A</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -1610,19 +1610,19 @@
     <passenger_vehicle_lanes>
       <maximum_lanes>4</maximum_lanes>
       <standard_lanes>
-        <operational_status>Update Pending</operational_status>
-        <update_time />
-        <delay_minutes />
-        <lanes_open />
+        <operational_status>no delay</operational_status>
+        <update_time>At 4:00 am CST</update_time>
+        <delay_minutes>0</delay_minutes>
+        <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>Lanes Closed</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>N/A</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -1631,13 +1631,13 @@
     <pedestrian_lanes>
       <maximum_lanes>N/A</maximum_lanes>
       <standard_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>N/A</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </standard_lanes>
       <ready_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>N/A</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -1650,7 +1650,7 @@
     <port_name>Port Huron</port_name>
     <crossing_name>Bluewater Bridge</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1659,30 +1659,30 @@
       <maximum_lanes>9</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
+        <update_time>At 5:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
-        <lanes_open>5</lanes_open>
+        <lanes_open>4</lanes_open>
       </standard_lanes>
       <FAST_lanes>
-        <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
-        <delay_minutes>0</delay_minutes>
-        <lanes_open>1</lanes_open>
+        <operational_status>Lanes Closed</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </FAST_lanes>
     </commercial_vehicle_lanes>
     <passenger_vehicle_lanes>
       <maximum_lanes>10</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
-        <delay_minutes>0</delay_minutes>
-        <lanes_open>2</lanes_open>
-      </standard_lanes>
-      <NEXUS_SENTRI_lanes>
-        <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am EST</update_time>
+        <update_time>At 5:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
+      </standard_lanes>
+      <NEXUS_SENTRI_lanes>
+        <operational_status>Lanes Closed</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
         <operational_status>N/A</operational_status>
@@ -1713,7 +1713,7 @@
     <port_name>Sault Ste. Marie</port_name>
     <crossing_name>International Bridge - SSM</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1722,7 +1722,7 @@
       <maximum_lanes>2</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 5:00 am EST</update_time>
+        <update_time>At 7:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -1737,7 +1737,7 @@
       <maximum_lanes>6</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 5:00 am EST</update_time>
+        <update_time>At 7:00 am EST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -1776,7 +1776,7 @@
     <port_name>Sumas</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1784,13 +1784,13 @@
     <commercial_vehicle_lanes>
       <maximum_lanes>2</maximum_lanes>
       <standard_lanes>
-        <operational_status>Update Pending</operational_status>
-        <update_time />
-        <delay_minutes />
-        <lanes_open />
+        <operational_status>no delay</operational_status>
+        <update_time>At 2:00 am PST</update_time>
+        <delay_minutes>0</delay_minutes>
+        <lanes_open>1</lanes_open>
       </standard_lanes>
       <FAST_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>N/A</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -1799,19 +1799,19 @@
     <passenger_vehicle_lanes>
       <maximum_lanes>5</maximum_lanes>
       <standard_lanes>
-        <operational_status>Update Pending</operational_status>
-        <update_time />
-        <delay_minutes />
-        <lanes_open />
+        <operational_status>no delay</operational_status>
+        <update_time>At 2:00 am PST</update_time>
+        <delay_minutes>0</delay_minutes>
+        <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>Lanes Closed</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>Lanes Closed</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -1820,13 +1820,13 @@
     <pedestrian_lanes>
       <maximum_lanes>N/A</maximum_lanes>
       <standard_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>N/A</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </standard_lanes>
       <ready_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>N/A</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -1839,7 +1839,7 @@
     <port_name>Sweetgrass</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1848,8 +1848,8 @@
       <maximum_lanes>2</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
-        <delay_minutes>0</delay_minutes>
+        <update_time>At 5:00 am MST</update_time>
+        <delay_minutes>5</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <FAST_lanes>
@@ -1863,8 +1863,8 @@
       <maximum_lanes>4</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
-        <delay_minutes>0</delay_minutes>
+        <update_time>At 5:00 am MST</update_time>
+        <delay_minutes>5</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
@@ -1902,7 +1902,7 @@
     <port_name>Andrade</port_name>
     <crossing_name />
     <hours>6 am-10 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -1965,7 +1965,7 @@
     <port_name>B&amp;M Bridge</port_name>
     <crossing_name>B&amp;M Bridge</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2028,7 +2028,7 @@
     <port_name>BOTA CARGO FACILITY</port_name>
     <crossing_name>BRIDGE OF AMERICAS CARGO FACILITY </crossing_name>
     <hours>6 am-2 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2091,7 +2091,7 @@
     <port_name>Bridge of the Americas Port of Entry</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2154,7 +2154,7 @@
     <port_name>Brownsville</port_name>
     <crossing_name>B&amp;M</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2178,9 +2178,9 @@
       <maximum_lanes>4</maximum_lanes>
       <standard_lanes>
         <operational_status>delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
+        <update_time>At 4:00 am CST</update_time>
         <delay_minutes>40</delay_minutes>
-        <lanes_open>3</lanes_open>
+        <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
         <operational_status>N/A</operational_status>
@@ -2189,10 +2189,10 @@
         <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>Lanes Closed</operational_status>
-        <update_time />
-        <delay_minutes />
-        <lanes_open />
+        <operational_status>delay</operational_status>
+        <update_time>At 4:00 am CST</update_time>
+        <delay_minutes>40</delay_minutes>
+        <lanes_open>1</lanes_open>
       </ready_lanes>
     </passenger_vehicle_lanes>
     <pedestrian_lanes>
@@ -2218,7 +2218,7 @@
     <port_name>Brownsville</port_name>
     <crossing_name>Gateway</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2242,9 +2242,9 @@
       <maximum_lanes>5</maximum_lanes>
       <standard_lanes>
         <operational_status>delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
-        <delay_minutes>40</delay_minutes>
-        <lanes_open>2</lanes_open>
+        <update_time>At 4:00 am CST</update_time>
+        <delay_minutes>10</delay_minutes>
+        <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
         <operational_status>N/A</operational_status>
@@ -2253,19 +2253,19 @@
         <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>Lanes Closed</operational_status>
-        <update_time />
-        <delay_minutes />
-        <lanes_open />
+        <operational_status>delay</operational_status>
+        <update_time>At 4:00 am CST</update_time>
+        <delay_minutes>10</delay_minutes>
+        <lanes_open>1</lanes_open>
       </ready_lanes>
     </passenger_vehicle_lanes>
     <pedestrian_lanes>
       <maximum_lanes>4</maximum_lanes>
       <standard_lanes>
-        <operational_status>no delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
-        <delay_minutes>5</delay_minutes>
-        <lanes_open>1</lanes_open>
+        <operational_status>Lanes Closed</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </standard_lanes>
       <ready_lanes>
         <operational_status>Lanes Closed</operational_status>
@@ -2282,7 +2282,7 @@
     <port_name>Brownsville</port_name>
     <crossing_name>Los Indios</crossing_name>
     <hours>6 am-10 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2345,7 +2345,7 @@
     <port_name>Brownsville</port_name>
     <crossing_name>Veterans International</crossing_name>
     <hours>6 am-Midnight</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>RFID</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2408,7 +2408,7 @@
     <port_name>Calexico</port_name>
     <crossing_name>East</crossing_name>
     <hours>6 am-10 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2471,7 +2471,7 @@
     <port_name>Calexico</port_name>
     <crossing_name>West</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2496,34 +2496,34 @@
       <standard_lanes>
         <operational_status>delay</operational_status>
         <update_time>At 3:00 am PST</update_time>
-        <delay_minutes>60</delay_minutes>
-        <lanes_open>2</lanes_open>
+        <delay_minutes>15</delay_minutes>
+        <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>no delay</operational_status>
+        <operational_status>delay</operational_status>
         <update_time>At 3:00 am PST</update_time>
-        <delay_minutes>5</delay_minutes>
-        <lanes_open>1</lanes_open>
+        <delay_minutes>10</delay_minutes>
+        <lanes_open>2</lanes_open>
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
         <operational_status>delay</operational_status>
         <update_time>At 3:00 am PST</update_time>
-        <delay_minutes>60</delay_minutes>
-        <lanes_open>3</lanes_open>
+        <delay_minutes>15</delay_minutes>
+        <lanes_open>2</lanes_open>
       </ready_lanes>
     </passenger_vehicle_lanes>
     <pedestrian_lanes>
       <maximum_lanes>8</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
+        <operational_status>no delay</operational_status>
         <update_time>At 3:00 am PST</update_time>
-        <delay_minutes>15</delay_minutes>
+        <delay_minutes>5</delay_minutes>
         <lanes_open>2</lanes_open>
       </standard_lanes>
       <ready_lanes>
-        <operational_status>delay</operational_status>
+        <operational_status>no delay</operational_status>
         <update_time>At 3:00 am PST</update_time>
-        <delay_minutes>15</delay_minutes>
+        <delay_minutes>5</delay_minutes>
         <lanes_open>2</lanes_open>
       </ready_lanes>
     </pedestrian_lanes>
@@ -2534,7 +2534,7 @@
     <port_name>Columbus</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2558,7 +2558,7 @@
       <maximum_lanes>3</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
+        <update_time>At 3:00 am MST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -2579,7 +2579,7 @@
       <maximum_lanes>4</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
+        <update_time>At 3:00 am MST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -2597,7 +2597,7 @@
     <port_name>Del Rio</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2620,9 +2620,9 @@
     <passenger_vehicle_lanes>
       <maximum_lanes>6</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
-        <delay_minutes>10</delay_minutes>
+        <operational_status>no delay</operational_status>
+        <update_time>At 4:00 am CST</update_time>
+        <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
@@ -2632,9 +2632,9 @@
         <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
-        <delay_minutes>10</delay_minutes>
+        <operational_status>no delay</operational_status>
+        <update_time>At 4:00 am CST</update_time>
+        <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </ready_lanes>
     </passenger_vehicle_lanes>
@@ -2663,7 +2663,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Douglas (Raul Hector Castro)</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2686,10 +2686,10 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <passenger_vehicle_lanes>
       <maximum_lanes>7</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 4:00 am PST</update_time>
-        <delay_minutes>30</delay_minutes>
-        <lanes_open>2</lanes_open>
+        <operational_status>no delay</operational_status>
+        <update_time>At 3:00 am PST</update_time>
+        <delay_minutes>1</delay_minutes>
+        <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
         <operational_status>Lanes Closed</operational_status>
@@ -2708,7 +2708,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
       <maximum_lanes>3</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 4:00 am PST</update_time>
+        <update_time>At 3:00 am PST</update_time>
         <delay_minutes>1</delay_minutes>
         <lanes_open>2</lanes_open>
       </standard_lanes>
@@ -2726,7 +2726,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Eagle Pass</port_name>
     <crossing_name>Bridge I</crossing_name>
     <hours>7 am-11 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2789,7 +2789,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Eagle Pass</port_name>
     <crossing_name>Bridge II</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>RFID</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2813,13 +2813,13 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
       <maximum_lanes>7</maximum_lanes>
       <standard_lanes>
         <operational_status>delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
-        <delay_minutes>60</delay_minutes>
-        <lanes_open>2</lanes_open>
+        <update_time>At 4:00 am CST</update_time>
+        <delay_minutes>40</delay_minutes>
+        <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
+        <update_time>At 4:00 am CST</update_time>
         <delay_minutes>1</delay_minutes>
         <lanes_open>1</lanes_open>
       </NEXUS_SENTRI_lanes>
@@ -2853,7 +2853,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>El Paso</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2916,7 +2916,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>El Paso</port_name>
     <crossing_name>Bridge of the Americas (BOTA)</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>RFID</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -2940,9 +2940,9 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
       <maximum_lanes>14</maximum_lanes>
       <standard_lanes>
         <operational_status>delay</operational_status>
-        <update_time>At 5:00 am MST</update_time>
-        <delay_minutes>40</delay_minutes>
-        <lanes_open>2</lanes_open>
+        <update_time>At 3:00 am MST</update_time>
+        <delay_minutes>10</delay_minutes>
+        <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
         <operational_status>N/A</operational_status>
@@ -2952,24 +2952,24 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
         <operational_status>delay</operational_status>
-        <update_time>At 5:00 am MST</update_time>
-        <delay_minutes>35</delay_minutes>
-        <lanes_open>8</lanes_open>
+        <update_time>At 3:00 am MST</update_time>
+        <delay_minutes>10</delay_minutes>
+        <lanes_open>3</lanes_open>
       </ready_lanes>
     </passenger_vehicle_lanes>
     <pedestrian_lanes>
       <maximum_lanes>4</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 5:00 am MST</update_time>
-        <delay_minutes>2</delay_minutes>
-        <lanes_open>3</lanes_open>
+        <update_time>At 3:00 am MST</update_time>
+        <delay_minutes>0</delay_minutes>
+        <lanes_open>1</lanes_open>
       </standard_lanes>
       <ready_lanes>
-        <operational_status>no delay</operational_status>
-        <update_time>At 5:00 am MST</update_time>
-        <delay_minutes>2</delay_minutes>
-        <lanes_open>2</lanes_open>
+        <operational_status>Lanes Closed</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </ready_lanes>
     </pedestrian_lanes>
     <construction_notice>&lt;![CDATA[BOTA Passenger/Ready Lanes is open west side of port; Passenger Hrs 24 hours/7days, BOTA CARGO Mon-FRI 6 am to 4 pm. SAT/SUN CLOSED. Tune into AM 1610 for info.]]&gt;</construction_notice>
@@ -2980,7 +2980,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>El Paso</port_name>
     <crossing_name>Paso Del Norte (PDN)</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3004,20 +3004,20 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
       <maximum_lanes>12</maximum_lanes>
       <standard_lanes>
         <operational_status>delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
-        <delay_minutes>35</delay_minutes>
+        <update_time>At 3:00 am MST</update_time>
+        <delay_minutes>10</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
-        <delay_minutes>0</delay_minutes>
+        <update_time>At 3:00 am MST</update_time>
+        <delay_minutes>2</delay_minutes>
         <lanes_open>1</lanes_open>
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
-        <delay_minutes>25</delay_minutes>
+        <operational_status>no delay</operational_status>
+        <update_time>At 3:00 am MST</update_time>
+        <delay_minutes>5</delay_minutes>
         <lanes_open>2</lanes_open>
       </ready_lanes>
     </passenger_vehicle_lanes>
@@ -3025,8 +3025,8 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
       <maximum_lanes>14</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
-        <delay_minutes>0</delay_minutes>
+        <update_time>At 3:00 am MST</update_time>
+        <delay_minutes>1</delay_minutes>
         <lanes_open>3</lanes_open>
       </standard_lanes>
       <ready_lanes>
@@ -3044,7 +3044,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>El Paso</port_name>
     <crossing_name>Stanton DCL</crossing_name>
     <hours>6 am-Midnight</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3108,7 +3108,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>El Paso</port_name>
     <crossing_name>Ysleta</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>RFID</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3138,14 +3138,14 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
-        <delay_minutes>1</delay_minutes>
+        <update_time>At 3:00 am MST</update_time>
+        <delay_minutes>5</delay_minutes>
         <lanes_open>1</lanes_open>
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
         <operational_status>delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
-        <delay_minutes>40</delay_minutes>
+        <update_time>At 3:00 am MST</update_time>
+        <delay_minutes>10</delay_minutes>
         <lanes_open>2</lanes_open>
       </ready_lanes>
     </passenger_vehicle_lanes>
@@ -3153,8 +3153,8 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
       <maximum_lanes>4</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
-        <delay_minutes>1</delay_minutes>
+        <update_time>At 3:00 am MST</update_time>
+        <delay_minutes>5</delay_minutes>
         <lanes_open>2</lanes_open>
       </standard_lanes>
       <ready_lanes>
@@ -3175,7 +3175,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Fort Hancock</port_name>
     <crossing_name>Fort Hancock</crossing_name>
     <hours>6 am-6 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3238,7 +3238,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Gateway</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3301,7 +3301,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Hidalgo/Pharr</port_name>
     <crossing_name>Anzalduas International Bridge</crossing_name>
     <hours>6 am-10 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3309,13 +3309,13 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <commercial_vehicle_lanes>
       <maximum_lanes>N/A</maximum_lanes>
       <standard_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>N/A</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </standard_lanes>
       <FAST_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>N/A</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -3324,19 +3324,19 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <passenger_vehicle_lanes>
       <maximum_lanes>6</maximum_lanes>
       <standard_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>Lanes Closed</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>Lanes Closed</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>Lanes Closed</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -3345,13 +3345,13 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <pedestrian_lanes>
       <maximum_lanes>N/A</maximum_lanes>
       <standard_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>N/A</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </standard_lanes>
       <ready_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>N/A</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -3364,7 +3364,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Hidalgo/Pharr</port_name>
     <crossing_name>Hidalgo</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3387,31 +3387,31 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <passenger_vehicle_lanes>
       <maximum_lanes>12</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
-        <delay_minutes>35</delay_minutes>
+        <operational_status>no delay</operational_status>
+        <update_time>At 3:00 am CST</update_time>
+        <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>no delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
-        <delay_minutes>0</delay_minutes>
-        <lanes_open>1</lanes_open>
+        <operational_status>Lanes Closed</operational_status>
+        <update_time />
+        <delay_minutes />
+        <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
-        <delay_minutes>30</delay_minutes>
-        <lanes_open>3</lanes_open>
+        <operational_status>no delay</operational_status>
+        <update_time>At 3:00 am CST</update_time>
+        <delay_minutes>0</delay_minutes>
+        <lanes_open>1</lanes_open>
       </ready_lanes>
     </passenger_vehicle_lanes>
     <pedestrian_lanes>
       <maximum_lanes>10</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
-        <delay_minutes>1</delay_minutes>
-        <lanes_open>5</lanes_open>
+        <update_time>At 3:00 am CST</update_time>
+        <delay_minutes>0</delay_minutes>
+        <lanes_open>1</lanes_open>
       </standard_lanes>
       <ready_lanes>
         <operational_status>N/A</operational_status>
@@ -3427,7 +3427,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Hidalgo/Pharr</port_name>
     <crossing_name>Pharr</crossing_name>
     <hours>6 am-Midnight</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>RFID</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3435,13 +3435,13 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <commercial_vehicle_lanes>
       <maximum_lanes>7</maximum_lanes>
       <standard_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>Lanes Closed</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </standard_lanes>
       <FAST_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>Lanes Closed</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -3450,19 +3450,19 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <passenger_vehicle_lanes>
       <maximum_lanes>10</maximum_lanes>
       <standard_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>Lanes Closed</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>Lanes Closed</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>Lanes Closed</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -3471,13 +3471,13 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <pedestrian_lanes>
       <maximum_lanes>N/A</maximum_lanes>
       <standard_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>N/A</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
       </standard_lanes>
       <ready_lanes>
-        <operational_status>Update Pending</operational_status>
+        <operational_status>N/A</operational_status>
         <update_time />
         <delay_minutes />
         <lanes_open />
@@ -3490,7 +3490,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Laredo</port_name>
     <crossing_name>Bridge I</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3553,7 +3553,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Laredo</port_name>
     <crossing_name>Bridge II</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3576,9 +3576,9 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <passenger_vehicle_lanes>
       <maximum_lanes>15</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
-        <delay_minutes>40</delay_minutes>
+        <operational_status>no delay</operational_status>
+        <update_time>At 4:00 am CST</update_time>
+        <delay_minutes>0</delay_minutes>
         <lanes_open>2</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
@@ -3588,10 +3588,10 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
         <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
-        <delay_minutes>35</delay_minutes>
-        <lanes_open>3</lanes_open>
+        <operational_status>no delay</operational_status>
+        <update_time>At 4:00 am CST</update_time>
+        <delay_minutes>0</delay_minutes>
+        <lanes_open>2</lanes_open>
       </ready_lanes>
     </passenger_vehicle_lanes>
     <pedestrian_lanes>
@@ -3619,7 +3619,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Laredo</port_name>
     <crossing_name>Colombia Solidarity</crossing_name>
     <hours>8 am-Midnight</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>RFID</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3682,7 +3682,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Laredo</port_name>
     <crossing_name>World Trade Bridge</crossing_name>
     <hours>7 am-Midnight</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>RFID</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3745,7 +3745,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Lukeville</port_name>
     <crossing_name />
     <hours>6 am-8 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3808,7 +3808,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Marcelino Serna</port_name>
     <crossing_name>Tornillo</crossing_name>
     <hours>6 am-10 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3872,7 +3872,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Naco</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3935,7 +3935,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Naco</port_name>
     <crossing_name />
     <hours>6 am-10 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -3998,7 +3998,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Nogales</port_name>
     <crossing_name>Deconcini</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4021,9 +4021,9 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <passenger_vehicle_lanes>
       <maximum_lanes>8</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
-        <delay_minutes>60</delay_minutes>
+        <operational_status>no delay</operational_status>
+        <update_time>At 3:00 am MST</update_time>
+        <delay_minutes>5</delay_minutes>
         <lanes_open>3</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
@@ -4043,7 +4043,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
       <maximum_lanes>6</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
+        <update_time>At 3:00 am MST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -4063,7 +4063,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Nogales</port_name>
     <crossing_name>Mariposa</crossing_name>
     <hours>6 am-10 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>RFID</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4126,7 +4126,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Nogales</port_name>
     <crossing_name>Morley Gate</crossing_name>
     <hours>10 am-6 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4189,7 +4189,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Otay Mesa</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4252,7 +4252,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Otay Mesa</port_name>
     <crossing_name>Commercial</crossing_name>
     <hours>6 am-10 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>RFID</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4315,7 +4315,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Otay Mesa</port_name>
     <crossing_name>Passenger</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4338,9 +4338,9 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <passenger_vehicle_lanes>
       <maximum_lanes>13</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
+        <operational_status>no delay</operational_status>
         <update_time>At 2:00 am PST</update_time>
-        <delay_minutes>80</delay_minutes>
+        <delay_minutes>5</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
@@ -4350,10 +4350,10 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
         <lanes_open />
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>delay</operational_status>
+        <operational_status>no delay</operational_status>
         <update_time>At 2:00 am PST</update_time>
-        <delay_minutes>35</delay_minutes>
-        <lanes_open>2</lanes_open>
+        <delay_minutes>5</delay_minutes>
+        <lanes_open>1</lanes_open>
       </ready_lanes>
     </passenger_vehicle_lanes>
     <pedestrian_lanes>
@@ -4381,7 +4381,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Otay Mesa Port of Entry</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4444,7 +4444,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Paso Del Norte</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4507,7 +4507,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Presidio</port_name>
     <crossing_name>PRESIDIO PORT OF ENTRY</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4531,8 +4531,8 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
       <maximum_lanes>4</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am CST</update_time>
-        <delay_minutes>5</delay_minutes>
+        <update_time>At 5:00 am CST</update_time>
+        <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
@@ -4552,7 +4552,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
       <maximum_lanes>1</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 6:00 am CST</update_time>
+        <update_time>At 5:00 am CST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
@@ -4570,7 +4570,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Progreso</port_name>
     <crossing_name>Donna International Bridge</crossing_name>
     <hours>6 am-10 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4634,7 +4634,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Progreso</port_name>
     <crossing_name>Progreso International Bridge</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4657,9 +4657,9 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <passenger_vehicle_lanes>
       <maximum_lanes>5</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 5:00 am CST</update_time>
-        <delay_minutes>35</delay_minutes>
+        <operational_status>no delay</operational_status>
+        <update_time>At 3:00 am CST</update_time>
+        <delay_minutes>0</delay_minutes>
         <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
@@ -4698,7 +4698,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Rio Grande City</port_name>
     <crossing_name />
     <hours>7 am-11 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4761,7 +4761,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Roma</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4785,7 +4785,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
       <maximum_lanes>4</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 7:00 am CST</update_time>
+        <update_time>At 6:00 am CST</update_time>
         <delay_minutes>0</delay_minutes>
         <lanes_open>3</lanes_open>
       </standard_lanes>
@@ -4824,7 +4824,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>ROMA TEXAS</port_name>
     <crossing_name>ROMA TEXAS </crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4887,7 +4887,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>San Luis</port_name>
     <crossing_name>San Luis I</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -4910,14 +4910,14 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <passenger_vehicle_lanes>
       <maximum_lanes>16</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
-        <delay_minutes>45</delay_minutes>
-        <lanes_open>6</lanes_open>
+        <operational_status>no delay</operational_status>
+        <update_time>At 3:00 am MST</update_time>
+        <delay_minutes>5</delay_minutes>
+        <lanes_open>4</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
+        <update_time>At 3:00 am MST</update_time>
         <delay_minutes>5</delay_minutes>
         <lanes_open>1</lanes_open>
       </NEXUS_SENTRI_lanes>
@@ -4932,9 +4932,9 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
       <maximum_lanes>9</maximum_lanes>
       <standard_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 4:00 am MST</update_time>
+        <update_time>At 3:00 am MST</update_time>
         <delay_minutes>5</delay_minutes>
-        <lanes_open>6</lanes_open>
+        <lanes_open>5</lanes_open>
       </standard_lanes>
       <ready_lanes>
         <operational_status>Lanes Closed</operational_status>
@@ -4951,7 +4951,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>San Luis</port_name>
     <crossing_name>San Luis II</crossing_name>
     <hours>9 am-5 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -5014,7 +5014,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>San Ysidro</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -5037,35 +5037,35 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <passenger_vehicle_lanes>
       <maximum_lanes>34</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 3:00 am PST</update_time>
-        <delay_minutes>30</delay_minutes>
-        <lanes_open>6</lanes_open>
+        <operational_status>no delay</operational_status>
+        <update_time>At 1:00 am PST</update_time>
+        <delay_minutes>5</delay_minutes>
+        <lanes_open>1</lanes_open>
       </standard_lanes>
       <NEXUS_SENTRI_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 3:00 am PST</update_time>
+        <update_time>At 1:00 am PST</update_time>
         <delay_minutes>5</delay_minutes>
-        <lanes_open>6</lanes_open>
+        <lanes_open>3</lanes_open>
       </NEXUS_SENTRI_lanes>
       <ready_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 3:00 am PST</update_time>
-        <delay_minutes>20</delay_minutes>
-        <lanes_open>17</lanes_open>
+        <operational_status>no delay</operational_status>
+        <update_time>At 1:00 am PST</update_time>
+        <delay_minutes>5</delay_minutes>
+        <lanes_open>10</lanes_open>
       </ready_lanes>
     </passenger_vehicle_lanes>
     <pedestrian_lanes>
       <maximum_lanes>22</maximum_lanes>
       <standard_lanes>
-        <operational_status>delay</operational_status>
-        <update_time>At 3:00 am PST</update_time>
-        <delay_minutes>12</delay_minutes>
-        <lanes_open>12</lanes_open>
+        <operational_status>no delay</operational_status>
+        <update_time>At 1:00 am PST</update_time>
+        <delay_minutes>5</delay_minutes>
+        <lanes_open>10</lanes_open>
       </standard_lanes>
       <ready_lanes>
         <operational_status>no delay</operational_status>
-        <update_time>At 3:00 am PST</update_time>
+        <update_time>At 1:00 am PST</update_time>
         <delay_minutes>1</delay_minutes>
         <lanes_open>1</lanes_open>
       </ready_lanes>
@@ -5077,7 +5077,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>San Ysidro</port_name>
     <crossing_name>Cross Border Express</crossing_name>
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -5140,7 +5140,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>San Ysidro</port_name>
     <crossing_name>PedWest</crossing_name>
     <hours>6 am-2 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -5203,7 +5203,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Santa Teresa</port_name>
     <crossing_name>Santa Teresa Port of Entry</crossing_name>
     <hours>6 am-10 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>RFID</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -5266,7 +5266,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>Tecate</port_name>
     <crossing_name />
     <hours>6 am-10 pm</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Closed</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
@@ -5329,7 +5329,7 @@ Go to www.GetYouHome.gov for more information.]]&gt;</construction_notice>
     <port_name>YSLETA</port_name>
     <crossing_name />
     <hours>24 hrs/day</hours>
-    <date>12/1/2026</date>
+    <date>12/2/2026</date>
     <port_status>Open</port_status>
     <commercial_automation_type>Manual</commercial_automation_type>
     <passenger_automation_type>Manual</passenger_automation_type>
