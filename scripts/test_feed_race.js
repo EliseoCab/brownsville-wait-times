@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 "use strict";
 
-// Exercises raceLiveAndMirror() from index.html with hand-resolved promises,
+// Exercises raceLiveAndMirror() from home.js with hand-resolved promises,
 // so every timing case is fixed and nothing depends on the clock or network.
 
 var assert = require("assert");
 var fs = require("fs");
 var path = require("path");
 
-var html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+var html = fs.readFileSync(path.join(__dirname, "..", "home.js"), "utf8");
 var block = html.split("// bwt:race-start")[1];
-assert(block, "index.html must keep the bwt:race-start marker");
+assert(block, "home.js must keep the bwt:race-start marker");
 block = block.split("// bwt:race-end")[0];
 var raceLiveAndMirror = new Function(block + "\nreturn raceLiveAndMirror;")();
 
