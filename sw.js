@@ -1,7 +1,8 @@
-const CACHE = "bwt-shell-v85";
+const CACHE = "bwt-shell-v86";
 const PRECACHE = [
   "./",
   "./index.html",
+  "./home.css?v=1",
   "./geo-opt-in.js?v=1",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
