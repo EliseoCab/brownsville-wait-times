@@ -79,10 +79,12 @@ jobs:
         run: |
           set -euo pipefail
           sleep 20
-          home=$(curl -fsS -D /tmp/h.txt "https://brownsvillewaittimes.com/?deploy=$GITHUB_SHA")
+          # Write to files and grep them: piping a big page into `grep -q` under
+          # pipefail fails with a broken pipe even when the text is there.
+          curl -fsS -D /tmp/h.txt -o /tmp/home.html "https://brownsvillewaittimes.com/?deploy=$GITHUB_SHA"
           grep -qi '^x-bwt-source: kv' /tmp/h.txt || { echo "::error::Homepage is not filled from KV"; exit 1; }
           for n in asof short short-hint long long-hint ports; do
-            echo "$home" | grep -q "<!--bwt:$n-->" || { echo "::error::marker $n missing on live homepage"; exit 1; }
+            grep -q "<!--bwt:$n-->" /tmp/home.html || { echo "::error::marker $n missing on live homepage"; exit 1; }
           done
           curl -fsS -o /dev/null "https://brownsvillewaittimes.com/data/bwt.xml"
           echo "Live: homepage and data OK; KV last fetch $(curl -fsS https://brownsvillewaittimes.com/data/last-fetch.txt)"
