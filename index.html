@@ -84,7 +84,7 @@
   }
   </script>
   <link rel="preconnect" href="https://brownsville-bwt.borderwait.workers.dev" crossorigin />
-  <link rel="stylesheet" href="home.css?v=1" />
+  <link rel="stylesheet" href="home.css?v=2" />
 </head>
 <body>
   <div class="topbar">
@@ -143,6 +143,9 @@
         <div class="stat" id="statLeave">—</div>
         <div class="hint" id="statLeaveHint" data-i18n="statLeaveHint">Nearest vehicle bridge</div>
         <button type="button" class="geo-opt-in" id="geoOptIn" data-i18n="useMyLocation" hidden>Use my location</button>
+        <div class="bridge-pick" id="bridgePick" role="group" aria-labelledby="bridgePickLabel" hidden>
+          <span class="bridge-pick-label" id="bridgePickLabel" data-i18n="pickBridge">Your bridge:</span>
+        </div>
       </div>
     </section>
 
@@ -395,6 +398,7 @@
   </footer>
 
   <script src="geo-opt-in.js?v=1"></script>
+  <script src="nearest-port.js?v=1"></script>
   <script>
     const FEED_URL = "https://bwt.cbp.gov/api/bwtRss/HTML/44,43/42,45,44,43/42,45,43";
     // Same-origin mirror updated by GitHub Actions (backup if the Worker is down)
@@ -434,6 +438,12 @@
         useMyLocation: "Use my location",
         statLeaveNoWait: "No vehicle wait at the nearest bridge",
         leaveAtBooth: "Leave at {leave} for a {booth} booth.",
+        statLeaveNearestPort: "Leave Now · Nearest port",
+        pickBridge: "Your bridge:",
+        myBridgeKicker: "Your bridge (Vehicles)",
+        myBridgeHint: "{bridge} · general lanes now",
+        myBridgeNoWait: "{bridge} · no vehicle wait posted",
+        myBridgeChosenAria: "{bridge} (your bridge)",
         leaveDriveWait: "{bridge} · {drive} min drive + {wait} min wait + {buffer} min buffer",
         statShortHint: "Across open general lanes",
         statLongHint: "Plan extra time if needed",
@@ -624,6 +634,12 @@
         useMyLocation: "Usar mi ubicación",
         statLeaveNoWait: "No hay espera vehicular en el puente más cercano",
         leaveAtBooth: "Salga a las {leave} para caseta a las {booth}.",
+        statLeaveNearestPort: "Salga ahora · Puerto más cercano",
+        pickBridge: "Su puente:",
+        myBridgeKicker: "Su puente (Vehículos)",
+        myBridgeHint: "{bridge} · carriles generales ahora",
+        myBridgeNoWait: "{bridge} · sin espera vehicular publicada",
+        myBridgeChosenAria: "{bridge} (su puente)",
         leaveDriveWait: "{bridge} · {drive} min de manejo + {wait} min de espera + {buffer} min de margen",
         statShortHint: "En carriles generales abiertos",
         statLongHint: "Planea tiempo extra si hace falta",
@@ -913,6 +929,11 @@
     let geoOptInVisible = false;
     let geoInFlight = null;
     const LEAVE_BUFFER_MIN = 5;
+    const nearestApi = window.BwtNearest || null;
+    const bridgeStore = nearestApi ? nearestApi.createBridgeStore(localStorage) : null;
+    let myBridge = bridgeStore ? bridgeStore.get() : null;
+    let nationalPorts = null; // parsed data/bwt-all.xml, loaded only for visitors far from Brownsville
+    let nationalLoad = null;
     let lastIsLive = false;
     let lastFromAuto = false;
     let refreshTimer = null;
@@ -1420,6 +1441,94 @@
       return best;
     }
 
+    function loadPortMeta() {
+      if (window.BWT_PORT_META) return Promise.resolve(window.BWT_PORT_META);
+      return new Promise(function (resolve, reject) {
+        const el = document.createElement("script");
+        el.src = "port-meta.js?v=1";
+        el.onload = function () { window.BWT_PORT_META ? resolve(window.BWT_PORT_META) : reject(new Error("no meta")); };
+        el.onerror = function () { reject(new Error("port-meta.js failed")); };
+        document.head.appendChild(el);
+      });
+    }
+
+    /** National feed + coordinates, fetched once, only when the visitor is far from Brownsville. */
+    function ensureNationalPorts() {
+      if (nationalPorts || nationalLoad || !nearestApi) return;
+      nationalLoad = Promise.all([
+        loadPortMeta(),
+        fetch("data/bwt-all.xml", { cache: "no-cache" }).then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.text();
+        })
+      ]).then(function (res) {
+        nationalPorts = nearestApi.parsePorts(res[1]);
+        if (lastData) updateLeaveCard(lastData);
+      }).catch(function () {
+        nationalLoad = null; // try again on the next refresh
+      });
+    }
+
+    function nearestNationalLeave(geo) {
+      if (!nationalPorts || !nearestApi || !window.BWT_PORT_META) return null;
+      const p = nearestApi.pickNearestPort(nationalPorts, window.BWT_PORT_META, geo);
+      if (!p) return null;
+      return {
+        short: p.crossing ? p.name + " · " + p.crossing : p.name,
+        miles: p.miles,
+        wait: p.wait,
+        drive: estimateDriveMinutes(p.miles),
+        national: true
+      };
+    }
+
+    function myBridgeWait(data, short) {
+      if (!data || !data.items || !short) return null;
+      for (let i = 0; i < data.items.length; i++) {
+        const port = data.items[i];
+        if (port.meta && port.meta.short === short) return passengerVehicleWait(port);
+      }
+      return null;
+    }
+
+    function renderBridgePick(show) {
+      const box = document.getElementById("bridgePick");
+      if (!box) return;
+      box.hidden = !show || !nearestApi;
+      if (box.hidden) return;
+      const names = nearestApi.BRIDGES;
+      let buttons = box.querySelectorAll("button[data-bridge]");
+      if (buttons.length !== names.length) {
+        buttons.forEach(function (b) { b.remove(); });
+        names.forEach(function (name) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "bridge-pick-btn";
+          b.setAttribute("data-bridge", name);
+          b.textContent = name;
+          box.appendChild(b);
+        });
+        buttons = box.querySelectorAll("button[data-bridge]");
+      }
+      buttons.forEach(function (b) {
+        const name = b.getAttribute("data-bridge");
+        const on = name === myBridge;
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.setAttribute("aria-label", on ? t("myBridgeChosenAria").replace("{bridge}", name) : name);
+      });
+    }
+
+    function chooseBridge(name) {
+      myBridge = name === myBridge ? null : name; // tap again to clear
+      if (bridgeStore) bridgeStore.set(myBridge);
+      if (lastData) {
+        updateLeaveCard(lastData);
+        renderPorts(lastData);
+      } else {
+        renderBridgePick(true);
+      }
+    }
+
     function updateLeaveCard(data) {
       const card = document.getElementById("leaveCard");
       const stat = document.getElementById("statLeave");
@@ -1435,15 +1544,38 @@
         syncGeoOptIn(!!actionable);
       }
 
-      if (userGeo === "denied") {
-        setLeave("—", t("statLeaveDenied"), geoOptInVisible);
+      // No location: the bridge the visitor picked (remembered on this device).
+      if (!userGeo || userGeo === "denied") {
+        renderBridgePick(true);
+        const optIn = userGeo === "denied" ? geoOptInVisible : false;
+        if (myBridge) {
+          const wait = myBridgeWait(data, myBridge);
+          if (wait == null) {
+            setLeave("—", t("myBridgeNoWait").replace("{bridge}", myBridge), optIn, t("myBridgeKicker"));
+            return;
+          }
+          setLeave(wait + " min", t("myBridgeHint").replace("{bridge}", myBridge), optIn, t("myBridgeKicker"));
+          stat.className = "stat " + waitToneClass(wait);
+          return;
+        }
+        setLeave("—", userGeo === "denied" ? t("statLeaveDenied") : t("statLeaveNeedLoc"), optIn);
         return;
       }
-      if (!userGeo) {
-        setLeave("—", t("statLeaveNeedLoc"), false);
-        return;
+      renderBridgePick(false);
+
+      // Location known: nearest Brownsville bridge, or the nearest port anywhere
+      // when the visitor is far from Brownsville.
+      let pick = nearestVehicleLeave(data, userGeo);
+      let kickerText = t("statLeave");
+      if (nearestApi && nearestApi.isFarFromBrownsville(pick)) {
+        const far = nearestNationalLeave(userGeo);
+        if (far) {
+          pick = far;
+          kickerText = t("statLeaveNearestPort");
+        } else {
+          ensureNationalPorts();
+        }
       }
-      const pick = nearestVehicleLeave(data, userGeo);
       if (!pick) {
         setLeave("—", t("statLeaveNoWait"), false);
         return;
@@ -1456,9 +1588,10 @@
       const boothStr = formatLeaveClock(booth);
       stat.textContent = boothStr;
       stat.className = "stat " + waitToneClass(pick.wait);
-      if (kicker) kicker.textContent = t("statLeave");
+      if (kicker) kicker.textContent = kickerText;
       hint.textContent =
         pick.short +
+        (pick.national ? " · " + Math.round(pick.miles) + " mi" : "") +
         " · " +
         t("leaveAtBooth").replace("{leave}", leaveStr).replace("{booth}", boothStr);
       syncGeoOptIn(false);
@@ -3583,10 +3716,11 @@
       // All: Vehicles · SENTRI · Pedestrian · Commercial
       // Pedestrian: one All-style wait column (Ready lives inside that tile)
       // Vehicles / Commercial: primary wait · special column (SENTRI / FAST) when published
+      const byBridge = nearestApi ? nearestApi.bridgeOrder(myBridge) : null;
       const portsSorted = data.items.slice().sort((a, b) => {
-        const an = (a.meta && a.meta.short ? a.meta.short : a.title || "").toLowerCase();
-        const bn = (b.meta && b.meta.short ? b.meta.short : b.title || "").toLowerCase();
-        return an.localeCompare(bn);
+        const an = a.meta && a.meta.short ? a.meta.short : a.title || "";
+        const bn = b.meta && b.meta.short ? b.meta.short : b.title || "";
+        return byBridge ? byBridge(an, bn) : an.toLowerCase().localeCompare(bn.toLowerCase());
       });
       const portsVisible = portsSorted.filter(portHasActiveForFilter);
       const showSpecialCol = currentFilter === "all" ||
@@ -5108,6 +5242,15 @@
       geoOptIn.addEventListener("click", function (event) {
         event.stopPropagation();
         requestUserGeo(true);
+      });
+    }
+    const bridgePick = document.getElementById("bridgePick");
+    if (bridgePick) {
+      bridgePick.addEventListener("click", function (event) {
+        // Inside the leave card: never let a bridge tap trigger the location request.
+        event.stopPropagation();
+        const btn = event.target.closest("button[data-bridge]");
+        if (btn) chooseBridge(btn.getAttribute("data-bridge"));
       });
     }
     window.addEventListener("storage", function (event) {

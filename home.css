@@ -578,6 +578,51 @@ html[data-theme="dark"] .geo-opt-in {
   border-color: #6b82a3;
 }
 
+.bridge-pick:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.45rem;
+}
+.bridge-pick-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted, inherit);
+  margin-right: 0.1rem;
+}
+.bridge-pick-btn {
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--navy);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.bridge-pick-btn[aria-pressed="true"] {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+.bridge-pick-btn:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+}
+html[data-theme="dark"] .bridge-pick-btn {
+  color: #e8eef8;
+  border-color: #6b82a3;
+}
+html[data-theme="dark"] .bridge-pick-btn[aria-pressed="true"] {
+  background: #e8eef8;
+  border-color: #e8eef8;
+  color: #0b1f3a;
+}
+
 html[data-view="drive"] .summary .stat-card:not(.leave-card),
 html[data-view="drive"] .nearby-section,
 html[data-view="drive"] .live-cams,
