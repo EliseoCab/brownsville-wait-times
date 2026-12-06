@@ -1,0 +1,88 @@
+name: Deploy Cloudflare Pages
+
+# brownsvillewaittimes.com is served by the Cloudflare Pages project
+# "brownsville-wait-times" (see cloudflare/README.md). This publishes every code
+# change on main there. Wait times themselves do not need a deploy: the
+# bwt-updater Worker writes them to KV and functions/_middleware.js serves them.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "data/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run site tests
+        run: |
+          set -euo pipefail
+          node scripts/test_pages_function.mjs
+          node scripts/test_feed_race.js
+          node scripts/test_geo_opt_in.js
+          cd scripts
+          for t in test_*.py; do python3 -m unittest -q "${t%.py}"; done
+
+      - name: Fetch latest CBP feeds (fallback copy if KV is ever empty)
+        run: |
+          set -euo pipefail
+          mkdir -p data
+          curl -fsSL --retry 3 "https://bwt.cbp.gov/api/bwtRss/HTML/44,43/42,45,44,43/42,45,43" -o /tmp/bwt.xml \
+            && grep -q "<item>" /tmp/bwt.xml && mv /tmp/bwt.xml data/bwt.xml \
+            || echo "CBP feed unavailable; keeping committed data/bwt.xml"
+          curl -fsSL --retry 3 "https://bwt.cbp.gov/xml/bwt.xml" -o /tmp/bwt-all.xml \
+            && grep -q "<port>" /tmp/bwt-all.xml && mv /tmp/bwt-all.xml data/bwt-all.xml \
+            || echo "National feed unavailable; keeping committed data/bwt-all.xml"
+
+      - name: Stage site files
+        run: bash scripts/stage-site.sh
+
+      - name: Check Cloudflare secrets
+        id: secrets
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID not set; skipping the Cloudflare deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Runs from the repo root so wrangler bundles ./functions (which imports cloudflare/shared).
+      # No wrangler.toml at the root on purpose: the KV binding (BWT_KV -> bwt-data)
+      # stays in the Pages project settings in the Cloudflare dashboard.
+      - name: Deploy to Cloudflare Pages
+        if: steps.secrets.outputs.ready == 'true'
+        run: >
+          npx --yes wrangler@4 pages deploy _site
+          --project-name brownsville-wait-times
+          --branch main
+          --commit-hash "$GITHUB_SHA"
+          --commit-message "$(git log -1 --format=%s | head -c 300)"
+
+      - name: Check the live site
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          sleep 20
+          home=$(curl -fsS -D /tmp/h.txt "https://brownsvillewaittimes.com/?deploy=$GITHUB_SHA")
+          grep -qi '^x-bwt-source: kv' /tmp/h.txt || { echo "::error::Homepage is not filled from KV"; exit 1; }
+          for n in asof short short-hint long long-hint ports; do
+            echo "$home" | grep -q "<!--bwt:$n-->" || { echo "::error::marker $n missing on live homepage"; exit 1; }
+          done
+          curl -fsS -o /dev/null "https://brownsvillewaittimes.com/data/bwt.xml"
+          echo "Live: homepage and data OK; KV last fetch $(curl -fsS https://brownsvillewaittimes.com/data/last-fetch.txt)"

@@ -1,0 +1,18 @@
+# bwt-updater Worker: fetches the CBP feeds on a cron and writes them to KV.
+# Source recovered from the deployed Worker (Nov 28 2026) via its source map.
+#
+# NOT deployed by CI. Before deploying from here, copy the live cron schedule
+# from the Cloudflare dashboard (Workers & Pages > bwt-updater > Settings >
+# Trigger Events) into [triggers] below; deploying without it can change or
+# drop the schedule that keeps the site's wait times fresh.
+
+name = "bwt-updater"
+main = "src/index.js"
+compatibility_date = "2025-08-01"
+
+[[kv_namespaces]]
+binding = "BWT_KV"
+id = "3340bf5abb4843bc9de1b63617586b97"  # bwt-data
+
+# [triggers]
+# crons = ["..."]  # copy from the dashboard first
