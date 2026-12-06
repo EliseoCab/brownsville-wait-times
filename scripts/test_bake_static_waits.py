@@ -182,7 +182,8 @@ class BakeStaticWaitsTest(unittest.TestCase):
         self.assertIn('aria-controls="crowdSource"', html)
         self.assertIn("crowdCollapse", html)
         self.assertIn("Contraer", html)
-        self.assertIn(".crowd-source:not([open]) > .crowd-collapse { display: none; }", html)
+        css = (ROOT / "home.css").read_text(encoding="utf-8")
+        self.assertIn(".crowd-source:not([open]) > .crowd-collapse { display: none; }", css)
 
 
 if __name__ == "__main__":
