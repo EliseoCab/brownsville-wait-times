@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 class HomeCssTest(unittest.TestCase):
     def setUp(self) -> None:
         self.page = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.app = (ROOT / "home.js").read_text(encoding="utf-8")
         self.css = (ROOT / "home.css").read_text(encoding="utf-8")
         self.sw = (ROOT / "sw.js").read_text(encoding="utf-8")
         self.stage = (ROOT / "scripts" / "stage-site.sh").read_text(encoding="utf-8")
@@ -49,9 +50,36 @@ class HomeCssTest(unittest.TestCase):
         self.assertIn("object-fit: cover;", rule)
 
     def test_preconnect_matches_feed_proxy(self) -> None:
-        proxy = re.search(r'const FEED_PROXY_URL = "(https://[^"/]+)"', self.page).group(1)
+        proxy = re.search(r'const FEED_PROXY_URL = "(https://[^"/]+)"', self.app).group(1)
         head = self.page.split("</head>", 1)[0]
         self.assertIn(f'<link rel="preconnect" href="{proxy}" crossorigin />', head)
+
+
+class HomeJsTest(unittest.TestCase):
+    """The app script lives in home.js and is wired like home.css."""
+
+    def setUp(self) -> None:
+        self.page = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.app = (ROOT / "home.js").read_text(encoding="utf-8")
+        self.sw = (ROOT / "sw.js").read_text(encoding="utf-8")
+        self.stage = (ROOT / "scripts" / "stage-site.sh").read_text(encoding="utf-8")
+
+    def test_page_loads_home_js_after_helpers(self) -> None:
+        m = re.search(r'<script src="home\.js\?v=(\d+)"></script>', self.page)
+        self.assertIsNotNone(m, "index.html must load home.js?v=N")
+        geo = self.page.index('<script src="geo-opt-in.js')
+        near = self.page.index('<script src="nearest-port.js')
+        self.assertLess(geo, m.start(), "home.js uses BwtGeo, so it loads after geo-opt-in.js")
+        self.assertLess(near, m.start(), "home.js uses BwtNearest, so it loads after nearest-port.js")
+        self.assertIn(f'"./home.js?v={m.group(1)}"', self.sw)
+        self.assertRegex(self.stage, r" home\.js ")
+
+    def test_no_inline_app_script_left(self) -> None:
+        inline = re.findall(r"<script>(.*?)</script>", self.page, re.S)
+        self.assertTrue(all(len(body) < 2000 for body in inline), "only the small boot scripts stay inline")
+        self.assertIn("function loadData(", self.app)
+        self.assertIn("function updateLeaveCard(", self.app)
+        self.assertNotIn("</script>", self.app)
 
 
 if __name__ == "__main__":
