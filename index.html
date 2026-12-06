@@ -7855,6 +7855,84 @@
       }
     }
 
+    // How long the live Worker gets before the same-origin mirror is also requested.
+    const LIVE_HEAD_START_MS = 1500;
+
+    async function fetchSource(src) {
+      const text = await fetchText(src.url, {
+        unwrap: src.unwrap,
+        timeoutMs: src.timeoutMs || 8000
+      });
+      let data;
+      try {
+        data = parseRss(text);
+      } catch (parseErr) {
+        throw new Error("parse: " + parseErr.message);
+      }
+      if (!data.items || !data.items.length) throw new Error("empty items");
+      return { src: src, text: text, data: data };
+    }
+
+    // bwt:race-start
+    // Live Worker first; if it has not answered within headStartMs, also fetch the
+    // mirror. Show whichever succeeds first; a later live answer replaces the mirror,
+    // a later mirror answer never replaces live. Returns true if anything was shown.
+    async function raceLiveAndMirror(live, mirror, deps) {
+      function settle(p) {
+        return p.then(
+          function (r) { return { ok: true, r: r }; },
+          function (e) { return { ok: false, e: e }; }
+        );
+      }
+      const liveP = settle(deps.fetchSource(live));
+      const head = await Promise.race([
+        liveP,
+        deps.wait(deps.headStartMs).then(function () { return null; })
+      ]);
+      if (head && head.ok) {
+        deps.onResult(head.r);
+        return true;
+      }
+      if (head) deps.onError(live, head.e);
+      const mirrorP = settle(deps.fetchSource(mirror));
+      if (!head) {
+        const first = await Promise.race([
+          liveP.then(function (x) { return { which: "live", x: x }; }),
+          mirrorP.then(function (x) { return { which: "mirror", x: x }; })
+        ]);
+        if (first.which === "live") {
+          if (first.x.ok) {
+            deps.onResult(first.x.r);
+            return true;
+          }
+          deps.onError(live, first.x.e);
+        } else {
+          let shown = false;
+          if (first.x.ok) {
+            deps.onResult(first.x.r);
+            shown = true;
+          } else {
+            deps.onError(mirror, first.x.e);
+          }
+          const late = await liveP;
+          if (late.ok) {
+            deps.onResult(late.r);
+            return true;
+          }
+          deps.onError(live, late.e);
+          return shown;
+        }
+      }
+      const m = await mirrorP;
+      if (m.ok) {
+        deps.onResult(m.r);
+        return true;
+      }
+      deps.onError(mirror, m.e);
+      return false;
+    }
+    // bwt:race-end
+
     function dataSources(opts) {
       opts = opts || {};
       // Hybrid path (most → least preferred):
@@ -7975,35 +8053,47 @@
       const errors = [];
       let loaded = false;
 
-      for (const src of dataSources({ forceFresh: manual })) {
-        try {
-          const text = await fetchText(src.url, {
-            unwrap: src.unwrap,
-            timeoutMs: src.timeoutMs || 8000
-          });
-          let data;
+      function applyResult(result) {
+        const src = result.src;
+        lastXmlText = result.text;
+        lastSourceId = src.id || "liveCbp";
+        lastIsLive = !!src.live;
+        lastFromAuto = !!fromAuto;
+        const label = lastFromAuto ? t(lastSourceId) + " · " + t("autoRefreshed") : t(lastSourceId);
+        render(result.data, label, lastIsLive);
+        alert.classList.remove("show");
+        alert.innerHTML = "";
+      }
+
+      function noteError(src, e) {
+        errors.push((src.id ? t(src.id) : src.url) + ": " + (e && e.message ? e.message : String(e)));
+      }
+
+      const sources = dataSources({ forceFresh: manual });
+      let rest = sources;
+      // Nothing live on screen yet (first load, or the Worker failed last time):
+      // give the Worker a short head start, then let the same-origin mirror race it
+      // so a slow Worker never leaves people at the bridge without a number.
+      if (!manual && !lastIsLive && sources.length > 1 && sources[0].live && !sources[1].live) {
+        loaded = await raceLiveAndMirror(sources[0], sources[1], {
+          fetchSource: fetchSource,
+          wait: function (ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); },
+          headStartMs: LIVE_HEAD_START_MS,
+          onResult: applyResult,
+          onError: noteError
+        });
+        rest = sources.slice(2);
+      }
+
+      if (!loaded) {
+        for (const src of rest) {
           try {
-            data = parseRss(text);
-          } catch (parseErr) {
-            errors.push(t(src.id || "liveCbp") + " parse: " + parseErr.message);
-            continue;
+            applyResult(await fetchSource(src));
+            loaded = true;
+            break;
+          } catch (e) {
+            noteError(src, e);
           }
-          if (!data.items || !data.items.length) {
-            errors.push(t(src.id || "liveCbp") + ": empty items");
-            continue;
-          }
-          lastXmlText = text;
-          lastSourceId = src.id || "liveCbp";
-          lastIsLive = !!src.live;
-          lastFromAuto = !!fromAuto;
-          const label = lastFromAuto ? t(lastSourceId) + " · " + t("autoRefreshed") : t(lastSourceId);
-          render(data, label, lastIsLive);
-          alert.classList.remove("show");
-          alert.innerHTML = "";
-          loaded = true;
-          break;
-        } catch (e) {
-          errors.push((src.id ? t(src.id) : src.url) + ": " + (e && e.message ? e.message : String(e)));
         }
       }
 
