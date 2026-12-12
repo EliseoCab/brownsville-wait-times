@@ -1,0 +1,474 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  ci-tests:
+    name: ci-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TZ: UTC
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s scripts -p 'test_*.py' -v
+          shopt -s nullglob
+          js_tests=(scripts/test_*.js scripts/test_*.mjs)
+          if [ "${#js_tests[@]}" -eq 0 ]; then
+            echo "No scripts/test_*.js or scripts/test_*.mjs files found." >&2
+            exit 1
+          fi
+          for f in "${js_tests[@]}"; do
+            node "$f"
+          done
+          npm test --prefix worker
+
+  ci-secrets-scan:
+    name: ci-secrets-scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: TruffleHog on PR commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          TRUFFLEHOG_IMAGE: ghcr.io/trufflesecurity/trufflehog:3.100.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! git cat-file -e "${HEAD}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+          fi
+          if ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "${BASE}"
+          fi
+          git update-ref refs/heads/ci-pr-base "$BASE"
+          git update-ref refs/heads/ci-pr-head "$HEAD"
+          tmp=$(mktemp)
+          safe=$(mktemp)
+          set +e
+          docker run --rm \
+            -v "$PWD:/pwd" \
+            -w /pwd \
+            -e GIT_CONFIG_COUNT=1 \
+            -e GIT_CONFIG_KEY_0=safe.directory \
+            -e GIT_CONFIG_VALUE_0='*' \
+            "$TRUFFLEHOG_IMAGE" \
+            git file://. \
+            --since-commit "$BASE" \
+            --branch "$HEAD" \
+            --fail \
+            --fail-on-scan-errors \
+            --no-update \
+            --json \
+            >"$tmp"
+          rc=$?
+          set -e
+          if ! jq -c -R '
+            (fromjson? // empty)
+            | select(type == "object" and has("DetectorName"))
+            | {
+                DetectorName: .DetectorName,
+                Verified: .Verified,
+                file: (.SourceMetadata.Data.Git.file // null),
+                line: (.SourceMetadata.Data.Git.line // null),
+                commit: (.SourceMetadata.Data.Git.commit // null)
+              }
+          ' "$tmp" >"$safe"; then
+            rm -f "$tmp" "$safe"
+            echo "Could not parse TruffleHog output." >&2
+            exit 1
+          fi
+          cat "$safe"
+          if [ -s "$safe" ]; then
+            rm -f "$tmp" "$safe"
+            echo "TruffleHog found secrets." >&2
+            exit 1
+          fi
+          rm -f "$tmp" "$safe"
+          if [ "$rc" -eq 0 ]; then
+            echo "No secrets found."
+            exit 0
+          fi
+          if [ "$rc" -eq 183 ]; then
+            echo "TruffleHog found secrets (exit 183)." >&2
+            exit 1
+          fi
+          echo "TruffleHog exited ${rc}." >&2
+          exit "$rc"
+
+  ci-forbidden-files:
+    name: ci-forbidden-files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Reject secret and database files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! git cat-file -e "${HEAD}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+          fi
+          if ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "${BASE}"
+          fi
+          python3 - <<'PY'
+          import fnmatch
+          import os
+          import subprocess
+          import sys
+
+          base = os.environ["BASE"]
+          head = os.environ["HEAD"]
+
+
+          def parse_name_status(blob):
+              parts = blob.split(b"\0")
+              if parts and parts[-1] == b"":
+                  parts.pop()
+              records = []
+              i = 0
+              while i < len(parts):
+                  status = parts[i].decode("utf-8", "surrogateescape")
+                  i += 1
+                  if not status:
+                      sys.exit("empty git name-status record")
+                  code = status[0]
+                  if code in ("R", "C"):
+                      if i + 1 >= len(parts):
+                          sys.exit("truncated rename or copy record")
+                      old = parts[i].decode("utf-8", "surrogateescape")
+                      new = parts[i + 1].decode("utf-8", "surrogateescape")
+                      i += 2
+                      records.append((code, [old, new]))
+                  else:
+                      if i >= len(parts):
+                          sys.exit("truncated name-status record")
+                      path = parts[i].decode("utf-8", "surrogateescape")
+                      i += 1
+                      records.append((code, [path]))
+              return records
+
+
+          def forbidden_name(name):
+              return (
+                  fnmatch.fnmatchcase(name, ".env")
+                  or fnmatch.fnmatchcase(name, ".env.*")
+                  or fnmatch.fnmatchcase(name, "*.db")
+                  or fnmatch.fnmatchcase(name, "*.sqlite*")
+              )
+
+
+          blob = subprocess.check_output(
+              ["git", "diff", "--no-renames", "-z", "--name-status", f"{base}...{head}"]
+          )
+          bad = []
+          for code, paths in parse_name_status(blob):
+              if code not in ("A", "M", "C", "T"):
+                  continue
+              path = paths[-1]
+              if forbidden_name(os.path.basename(path)):
+                  bad.append(path)
+          if bad:
+              print("Forbidden file changes:")
+              for path in bad:
+                  print(path)
+              sys.exit(1)
+          PY
+
+  ci-protected-files:
+    name: ci-protected-files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Reject protected paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! git cat-file -e "${HEAD}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+          fi
+          if ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "${BASE}"
+          fi
+          python3 - <<'PY'
+          import os
+          import subprocess
+          import sys
+
+          base = os.environ["BASE"]
+          head = os.environ["HEAD"]
+          PROTECTED_NAMES = {"Caddyfile", "config.json", "watch.py"}
+
+
+          def parse_name_status(blob):
+              parts = blob.split(b"\0")
+              if parts and parts[-1] == b"":
+                  parts.pop()
+              records = []
+              i = 0
+              while i < len(parts):
+                  status = parts[i].decode("utf-8", "surrogateescape")
+                  i += 1
+                  if not status:
+                      sys.exit("empty git name-status record")
+                  code = status[0]
+                  if code in ("R", "C"):
+                      if i + 1 >= len(parts):
+                          sys.exit("truncated rename or copy record")
+                      old = parts[i].decode("utf-8", "surrogateescape")
+                      new = parts[i + 1].decode("utf-8", "surrogateescape")
+                      i += 2
+                      records.append((code, [old, new]))
+                  else:
+                      if i >= len(parts):
+                          sys.exit("truncated name-status record")
+                      path = parts[i].decode("utf-8", "surrogateescape")
+                      i += 1
+                      records.append((code, [path]))
+              return records
+
+
+          blob = subprocess.check_output(
+              ["git", "diff", "--no-renames", "-z", "--name-status", f"{base}...{head}"]
+          )
+          bad = []
+          seen = set()
+          for _code, changed in parse_name_status(blob):
+              for path in changed:
+                  name = os.path.basename(path)
+                  if name in PROTECTED_NAMES or "cloudflared" in path.casefold():
+                      if path not in seen:
+                          seen.add(path)
+                          bad.append(path)
+          if bad:
+              print("Protected file changes:")
+              for path in bad:
+                  print(path)
+              sys.exit(1)
+          PY
+
+  ci-cache-buster:
+    name: ci-cache-buster
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require cache-buster bumps
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! git cat-file -e "${HEAD}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+          fi
+          if ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "${BASE}"
+          fi
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+
+          base = os.environ["BASE"]
+          head = os.environ["HEAD"]
+          EXCLUDED = ("worker/", "cloudflare/", "functions/", "scripts/", ".github/")
+
+
+          def parse_name_status(blob):
+              parts = blob.split(b"\0")
+              if parts and parts[-1] == b"":
+                  parts.pop()
+              records = []
+              i = 0
+              while i < len(parts):
+                  status = parts[i].decode("utf-8", "surrogateescape")
+                  i += 1
+                  if not status:
+                      sys.exit("empty git name-status record")
+                  code = status[0]
+                  if code in ("R", "C"):
+                      if i + 1 >= len(parts):
+                          sys.exit("truncated rename or copy record")
+                      old = parts[i].decode("utf-8", "surrogateescape")
+                      new = parts[i + 1].decode("utf-8", "surrogateescape")
+                      i += 2
+                      records.append((code, [old, new]))
+                  else:
+                      if i >= len(parts):
+                          sys.exit("truncated name-status record")
+                      path = parts[i].decode("utf-8", "surrogateescape")
+                      i += 1
+                      records.append((code, [path]))
+              return records
+
+
+          def boundary(basename):
+              return re.compile(
+                  r"(?:^|[^A-Za-z0-9_.-])"
+                  + re.escape(basename)
+                  + r"\?v=([A-Za-z0-9._~+-]*)"
+              )
+
+
+          def versions_in(basename, text):
+              return boundary(basename).findall("\n" + text)
+
+
+          def referenced(basename, text):
+              return bool(versions_in(basename, text)) or (
+                  re.search(
+                      r"(?:^|[^A-Za-z0-9_.-])" + re.escape(basename) + r"\?v=",
+                      "\n" + text,
+                  )
+                  is not None
+              )
+
+
+          def versioned_text(rev):
+              proc = subprocess.run(
+                  [
+                      "git", "grep", "-I", "-F", "-l", "-z", "-e", "?v=", rev, "--",
+                      "*.html", "*.js", "*.css", "*.sh",
+                  ],
+                  capture_output=True,
+              )
+              if proc.returncode not in (0, 1):
+                  sys.stderr.buffer.write(proc.stderr)
+                  sys.exit(proc.returncode or 1)
+              chunks = []
+              for raw in proc.stdout.split(b"\0"):
+                  if not raw:
+                      continue
+                  item = raw.decode("utf-8", "surrogateescape")
+                  _, path = item.split(":", 1)
+                  blob = subprocess.check_output(["git", "show", f"{rev}:{path}"])
+                  chunks.append(blob.decode("utf-8", "replace"))
+              return "\n".join(chunks)
+
+
+          def diff_lines(rev_base, rev_head):
+              blob = subprocess.check_output(
+                  [
+                      "git", "diff", "--no-renames", "--no-color", "--no-ext-diff",
+                      f"{rev_base}...{rev_head}",
+                  ]
+              )
+              added = []
+              removed = []
+              for line in blob.decode("utf-8", "replace").splitlines():
+                  if line.startswith("+") and not line.startswith("+++"):
+                      added.append(line[1:])
+                  elif line.startswith("-") and not line.startswith("---"):
+                      removed.append(line[1:])
+              return "\n".join(added), "\n".join(removed)
+
+
+          blob = subprocess.check_output(
+              ["git", "diff", "--no-renames", "-z", "--name-status", f"{base}...{head}"]
+          )
+          front = []
+          for code, paths in parse_name_status(blob):
+              if code not in ("A", "M", "C", "T"):
+                  continue
+              path = paths[-1]
+              if not (path.endswith(".js") or path.endswith(".css")):
+                  continue
+              if path.startswith(EXCLUDED):
+                  continue
+              front.append(path)
+          if not front:
+              print("notice: no frontend css/js files changed")
+              sys.exit(0)
+
+          base_text = versioned_text(base)
+          added, removed = diff_lines(base, head)
+          any_added_v = "?v=" in added
+          failures = []
+          for path in front:
+              name = os.path.basename(path)
+              if referenced(name, base_text):
+                  base_vs = set(versions_in(name, base_text))
+                  added_vs = versions_in(name, added)
+                  removed_vs = versions_in(name, removed)
+                  new_value = any(v not in base_vs for v in added_vs)
+                  replaced = any(a != r for a in added_vs for r in removed_vs)
+                  if not (new_value or replaced):
+                      failures.append(
+                          f"{path}: referenced with ?v= at base, but no added line bumps it"
+                      )
+              elif not any_added_v:
+                  failures.append(
+                      f"{path}: not versioned at base, and the diff adds no ?v= line"
+                  )
+          if failures:
+              print("Frontend cache-buster check failed:")
+              for line in failures:
+                  print(line)
+              sys.exit(1)
+          print("cache-buster: ok")
+          PY
