@@ -8,7 +8,7 @@
 //   /  -> the static index.html with the six <!--bwt:...--> markers filled
 //         from the KV "fields" JSON (same baker as scripts/bake_static_waits.py)
 // Anything else, or any KV miss/error, falls through to the static files.
-import { applyFields } from "../cloudflare/shared/bake.js";
+import { applyFields, applyBridgeBlock, buildBridgeBlock, BRIDGE_PAGE_IDS } from "../cloudflare/shared/bake.js";
 
 const KV_FILES = {
   "/data/bwt.xml": ["bwt.xml", "application/xml; charset=utf-8"],
@@ -41,6 +41,8 @@ export async function onRequest(context) {
   const file = KV_FILES[pathname];
   if (file) return serveKvFile(request, kv, file, next);
   if (pathname === "/") return serveHome(kv, next);
+  // Off by default: set BRIDGE_PAGES_LIVE=1 in the Pages project to bake live waits into the bridge pages.
+  if (env.BRIDGE_PAGES_LIVE === "1" && BRIDGE_PAGE_IDS[pathname]) return serveBridge(kv, BRIDGE_PAGE_IDS[pathname], next);
   return next();
 }
 
@@ -73,6 +75,31 @@ async function serveHome(kv, next) {
 
   const page = applyFields(await res.clone().text(), fields);
   if (page === null) return res; // a marker is missing: serve the static page untouched
+
+  const headers = new Headers(res.headers);
+  headers.set("cache-control", KV_CACHE);
+  headers.set("x-bwt-source", "kv");
+  headers.delete("etag");
+  headers.delete("content-length");
+  return new Response(page, { status: 200, headers });
+}
+
+// /bm/, /gateway/, /veterans/, /los-indios/: the static page with its <!--bwt:bridge--> block rebuilt from the
+// raw CBP feed in KV. Missing/bad KV or a page without the marker serves the static page untouched.
+async function serveBridge(kv, id, next) {
+  const res = await next();
+  const type = res.headers.get("content-type") || "";
+  if (res.status !== 200 || !type.includes("text/html")) return res;
+
+  let page = null;
+  try {
+    const xml = await kv.get("bwt.xml");
+    if (!xml) return res;
+    page = applyBridgeBlock(await res.clone().text(), buildBridgeBlock(xml, id, Date.now()));
+  } catch (_) {
+    return res;
+  }
+  if (page === null) return res;
 
   const headers = new Headers(res.headers);
   headers.set("cache-control", KV_CACHE);

@@ -274,3 +274,73 @@ export function applyFields(page, fields) {
   }
   return page;
 }
+
+// ---- bridge pages (/bm/, /gateway/, /veterans/, /los-indios/) ----
+// One bridge's wait times as bilingual HTML for the <!--bwt:bridge--> marker. Built by the Pages Function
+// from the raw CBP XML in KV, so the Worker and the homepage fields are untouched.
+export const BRIDGE_MAX_AGE_MS = 3 * 60 * 60 * 1000; // older than this: show "unavailable", never old numbers
+const BRIDGE_FUTURE_SLACK_MS = 15 * 60 * 1000; // a stamp this far ahead of the clock is not trusted either
+export const BRIDGE_PAGE_IDS = { "/bm/": "bm", "/gateway/": "gateway", "/veterans/": "veterans", "/los-indios/": "los_indios" };
+const LANE_ES = {
+  Vehicles: "Vehículos", Ready: "Ready", SENTRI: "SENTRI", Pedestrian: "Peatones",
+  "Pedestrian Ready": "Peatones Ready", Commercial: "Comercial", FAST: "FAST",
+};
+const bi = (en, es) =>
+  `<span class="lang-en">${escapeHtml(en)}</span><span class="lang-es">${escapeHtml(es)}</span>`;
+
+function bridgeUnavailable(short) {
+  return (
+    '<section class="bridge-waits" id="bridgeWaits" data-state="unavailable">' +
+    `<h2 class="bridge-waits-title">${bi("Wait times now", "Tiempos de espera ahora")}</h2>` +
+    `<p class="bridge-waits-note">${bi(
+      `Live ${short} wait times are not available right now.`,
+      `Los tiempos de espera en vivo de ${short} no están disponibles ahora.`,
+    )} <a href="../">${bi("Check the homepage", "Ver la página principal")}</a></p></section>`
+  );
+}
+
+export function buildBridgeBlock(xml, id, nowMs = Date.now()) {
+  const [short] = BRIDGE_LABELS[id];
+  const item = parseBridgeItems(xml, nowMs)[id];
+  if (!item || !item.present || !item.stamps.length) return bridgeUnavailable(short);
+  const newest = Math.max(...item.stamps);
+  if (nowMs - newest > BRIDGE_MAX_AGE_MS || newest - nowMs > BRIDGE_FUTURE_SLACK_MS) return bridgeUnavailable(short);
+
+  const rows = [];
+  for (const [section, laneRe, label] of LANE_SPECS) {
+    const lane = lanesInSection(sectionBody(item.description, section)).find((l) => laneRe.test(l.name));
+    if (!lane) continue;
+    let status;
+    if (lane.delay !== null) {
+      status = `<span class="lane-wait">${lane.delay} min</span>`;
+      if (lane.lanesOpen !== null) {
+        status += `<span class="lane-open">${lane.lanesOpen} ${bi(
+          lane.lanesOpen === 1 ? "lane open" : "lanes open",
+          lane.lanesOpen === 1 ? "carril abierto" : "carriles abiertos",
+        )}</span>`;
+      }
+    } else if (lane.closed) status = `<span class="lane-wait">${bi("Closed", "Cerrado")}</span>`;
+    else if (lane.pending) status = `<span class="lane-wait">${bi("Update pending", "Actualización pendiente")}</span>`;
+    else continue; // N/A: the bridge does not offer this lane
+    rows.push(`<li><strong>${bi(label, LANE_ES[label] || label)}</strong>${status}</li>`);
+  }
+  if (!rows.length) return bridgeUnavailable(short);
+
+  const { full, iso } = formatStamp(newest);
+  const hours = item.hoursText
+    ? `<p class="bridge-waits-hours">${bi("Hours", "Horario")}: ${escapeHtml(item.hoursText)}</p>`
+    : "";
+  return (
+    '<section class="bridge-waits" id="bridgeWaits" data-state="live">' +
+    `<h2 class="bridge-waits-title">${bi("Wait times now", "Tiempos de espera ahora")}</h2>` +
+    `<p class="bridge-waits-updated"><time datetime="${escapeHtml(iso)}">${bi("Updated ", "Actualizado ")}${escapeHtml(full)}</time> · ${bi("Source: CBP", "Fuente: CBP")}</p>` +
+    hours +
+    `<ul class="bridge-waits-list">${rows.join("")}</ul></section>`
+  );
+}
+
+export function applyBridgeBlock(page, block) {
+  const re = /<!--bwt:bridge-->[\s\S]*?<!--\/bwt:bridge-->/;
+  if (!re.test(page)) return null; // marker missing → leave page untouched
+  return page.replace(re, () => `<!--bwt:bridge-->${block}<!--/bwt:bridge-->`);
+}
