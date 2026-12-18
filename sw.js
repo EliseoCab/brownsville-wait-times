@@ -1,11 +1,11 @@
-const CACHE = "bwt-shell-v91";
+const CACHE = "bwt-shell-v92";
 const PRECACHE = [
   "./",
   "./index.html",
   "./home.css?v=4",
   "./geo-opt-in.js?v=1",
   "./nearest-port.js?v=1",
-  "./home.js?v=3",
+  "./home.js?v=4",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

@@ -209,6 +209,9 @@
         noFast: "No open FAST lanes reported",
         pendingNoTimes: "Update pending from CBP (no new wait estimates yet)",
         generalLanes: "general lanes",
+        readyLanes: "Ready lanes",
+        sentriLanes: "SENTRI lanes",
+        fastLanes: "FAST lanes",
         sentri: "SENTRI",
         fast: "FAST",
         pending: "pending"
@@ -406,6 +409,9 @@
         noFast: "No hay carriles FAST abiertos",
         pendingNoTimes: "Actualización pendiente de CBP (aún no hay estimaciones)",
         generalLanes: "carriles generales",
+        readyLanes: "carriles Ready",
+        sentriLanes: "carriles SENTRI",
+        fastLanes: "carriles FAST",
         sentri: "SENTRI",
         fast: "FAST",
         pending: "pendiente"
@@ -1383,19 +1389,27 @@
     function updateSummary(data) {
       applyStatCardLabels();
       const mode = filterGeneralMode();
+      // Shortest and longest wait across every lane of this traffic type (general, Ready, SENTRI, FAST).
+      // Ties go to the earlier bridge, then general, Ready, SENTRI, FAST: the same order the edge and static bakers use.
       const generalWaits = [];
 
       const items = data && data.items ? data.items : [];
-      for (const port of items) {
+      items.forEach(function (port, portIdx) {
         for (const sec of port.sections) {
+          if (sec.key !== mode) continue;
           for (const lane of sec.lanes) {
             if (lane.wait.minutes == null) continue;
-            if (sec.key === mode && /general/i.test(lane.name) && !/sentri|ready|fast/i.test(lane.name)) {
-              generalWaits.push({ mins: lane.wait.minutes, port: port.meta.short });
-            }
+            let rank = -1;
+            let labelKey = "";
+            if (/sentri/i.test(lane.name)) { rank = 2; labelKey = "sentriLanes"; }
+            else if (/ready/i.test(lane.name)) { rank = 1; labelKey = "readyLanes"; }
+            else if (/fast/i.test(lane.name)) { rank = 3; labelKey = "fastLanes"; }
+            else if (/general/i.test(lane.name)) { rank = 0; labelKey = "generalLanes"; }
+            if (rank < 0) continue;
+            generalWaits.push({ mins: lane.wait.minutes, port: port.meta.short, portIdx: portIdx, rank: rank, labelKey: labelKey });
           }
         }
-      }
+      });
 
       const shortEl = document.getElementById("statShort");
       const longEl = document.getElementById("statLong");
@@ -1403,15 +1417,15 @@
       const longHint = document.getElementById("statLongHint");
 
       if (generalWaits.length) {
-        generalWaits.sort((a, b) => a.mins - b.mins);
+        generalWaits.sort((a, b) => a.mins - b.mins || a.portIdx - b.portIdx || a.rank - b.rank);
         const best = generalWaits[0];
         const worst = generalWaits[generalWaits.length - 1];
         shortEl.textContent = best.mins + " min";
         shortEl.className = "stat " + waitToneClass(best.mins);
-        shortHint.textContent = best.port + " · " + t("generalLanes");
+        shortHint.textContent = best.port + " · " + t(best.labelKey);
         longEl.textContent = worst.mins + " min";
         longEl.className = "stat " + waitToneClass(worst.mins);
-        longHint.textContent = worst.port + " · " + t("generalLanes");
+        longHint.textContent = worst.port + " · " + t(worst.labelKey);
       } else {
         shortEl.textContent = "—";
         shortEl.className = "stat";
