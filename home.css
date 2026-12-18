@@ -3068,6 +3068,35 @@ html[data-theme="dark"] .live-cams[data-state="offline"] .live-cams-status {
   .live-cam-frame { aspect-ratio: 16 / 9; }
 }
 
+/* While cameras are being checked, hold the space the two camera cards take once they are online, so the
+   sections below (the crossing-times toolbar) do not jump down when they load. Placeholders are pseudo
+   elements on the grid, sized like a card: a 16:10 frame (16:9 on phones) plus the name row. */
+.live-cams[data-state="checking"] .live-cams-grid {
+  display: grid;
+}
+.live-cams[data-state="checking"] .live-cams-grid::before,
+.live-cams[data-state="checking"] .live-cams-grid::after {
+  content: "";
+  box-sizing: content-box;
+  aspect-ratio: 16 / 10;
+  /* shorter than a real card by the height of the "Checking cameras…" line, which goes away when they load */
+  padding-bottom: 0.1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--line-soft);
+}
+.live-cams[data-state="checking"] .live-cams-credit {
+  display: block;
+  visibility: hidden;
+}
+@media (max-width: 560px) {
+  .live-cams[data-state="checking"] .live-cams-grid::before,
+  .live-cams[data-state="checking"] .live-cams-grid::after {
+    aspect-ratio: 16 / 9;
+    padding-bottom: 1.15rem;
+  }
+}
+
 .x-updates {
   margin: 0 0 1.5rem;
   padding: 1rem 1.1rem 1.15rem;
