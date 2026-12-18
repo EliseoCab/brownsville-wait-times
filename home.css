@@ -240,7 +240,7 @@ html[data-theme="dark"] .icon-btn .icon-sun { display: block; }
   letter-spacing: -0.02em;
   max-width: none;
   margin-bottom: 0.85rem;
-  white-space: nowrap;
+  white-space: normal;
 }
 html[lang="es"] .hero h1 { white-space: normal; }
 .hero-lead {
@@ -1970,7 +1970,7 @@ html:not([lang="es"]) .nearby-chip-mx {
   .hero h1 {
     max-width: none;
     font-size: clamp(1.35rem, 6.5vw, 2rem);
-    white-space: nowrap;
+    white-space: normal;
   }
   html[lang="es"] .hero h1 { white-space: normal; }
   .hero-lead {

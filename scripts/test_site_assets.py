@@ -4,6 +4,7 @@ artifact, and the service worker with one matching cache-busting version."""
 
 from __future__ import annotations
 
+import html
 import re
 import unittest
 from pathlib import Path
@@ -80,6 +81,55 @@ class HomeJsTest(unittest.TestCase):
         self.assertIn("function loadData(", self.app)
         self.assertIn("function updateLeaveCard(", self.app)
         self.assertNotIn("</script>", self.app)
+
+
+class HomepageCopyTest(unittest.TestCase):
+    """The static H1, description and bridge paragraph are what search engines read."""
+
+    def setUp(self) -> None:
+        self.page = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.app = (ROOT / "home.js").read_text(encoding="utf-8")
+
+    def _meta(self, attr: str, name: str) -> str:
+        m = re.search(rf'<meta {attr}="{name}" content="([^"]*)"', self.page)
+        self.assertIsNotNone(m, name)
+        return html.unescape(m.group(1))
+
+    def _i18n(self, lang: str, key: str) -> str:
+        block = self.app.split('pageTitle: "', 2)[1 if lang == "en" else 2]
+        m = re.search(rf'\b{key}: "((?:[^"\\]|\\.)*)"', block)
+        self.assertIsNotNone(m, f"{lang}.{key}")
+        return m.group(1)
+
+    def test_h1_is_about_wait_times_and_matches_js(self) -> None:
+        m = re.search(r'<h1 data-i18n="heroTitle">([^<]*)</h1>', self.page)
+        self.assertIsNotNone(m)
+        self.assertEqual(m.group(1), "Brownsville Bridge Wait Times Today")
+        self.assertEqual(m.group(1), self._i18n("en", "heroTitle"))
+        self.assertEqual(self._i18n("es", "heroTitle"), "Tiempos de espera en los puentes de Brownsville hoy")
+
+    def test_meta_description_is_short_and_keyworded(self) -> None:
+        for attr, name in (("name", "description"), ("property", "og:description")):
+            desc = self._meta(attr, name)
+            self.assertTrue(desc.startswith("Brownsville border wait times"), name)
+            self.assertLessEqual(len(desc), 160, name)
+            self.assertGreaterEqual(len(desc), 140, name)
+            self.assertEqual(desc, self._i18n("en", "pageDesc"), name)
+        self.assertLessEqual(len(self._i18n("es", "pageDesc")), 160)
+
+    def test_visible_paragraph_names_four_bridges_in_both_languages(self) -> None:
+        m = re.search(r'<p class="hero-lead" data-i18n="heroLead">([^<]*)</p>', self.page)
+        self.assertIsNotNone(m)
+        text = html.unescape(m.group(1))
+        self.assertEqual(text, self._i18n("en", "heroLead"))
+        for lang_text in (text, self._i18n("es", "heroLead")):
+            for name in ("B&M", "Puente Viejo", "Gateway", "Puente Nuevo", "Veterans",
+                         "Puente Los Tomates", "Los Indios", "Puente Lucio Blanco"):
+                self.assertIn(name, lang_text)
+
+    def test_h1_may_wrap_on_narrow_screens(self) -> None:
+        css = (ROOT / "home.css").read_text(encoding="utf-8")
+        self.assertNotIn("white-space: nowrap", css.split(".hero h1 {", 1)[1].split("}", 1)[0])
 
 
 if __name__ == "__main__":
