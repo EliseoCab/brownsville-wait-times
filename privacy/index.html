@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <script>
     (function () {
+      // No saved choice: follow the browser's language list. The first Spanish-or-English entry decides.
+      function bwtBrowserLang() {
+        var prefs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ""];
+        for (var i = 0; i < prefs.length; i++) {
+          var p = String(prefs[i]).toLowerCase().split("-")[0];
+          if (p === "es" || p === "en") return p;
+        }
+        return "en";
+      }
       try {
         var lang = localStorage.getItem("bwt-lang");
         if (lang === "es" || lang === "en") document.documentElement.lang = lang;
@@ -13,6 +22,10 @@
         }
         document.documentElement.setAttribute("data-theme", theme);
       } catch (e) {}
+      try {
+        var saved = localStorage.getItem("bwt-lang");
+        if (saved !== "es" && saved !== "en") document.documentElement.lang = bwtBrowserLang();
+      } catch (e) { document.documentElement.lang = bwtBrowserLang(); }
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
