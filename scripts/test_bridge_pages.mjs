@@ -125,6 +125,20 @@ noNumbers(buildBridgeBlock("<rss>garbage</rss>", "gateway", NOW));
   assert.ok(!/<script/i.test(buildBridgeBlock(evil, "bm", NOW)), "hours text is escaped");
 }
 
+{
+  // CBP renames "Passenger Vehicles": the pedestrian row alone must not look like a live page.
+  const renamed = XML.replace(/Passenger Vehicles/g, "Cars");
+  for (const id of IDS) noNumbers(buildBridgeBlock(renamed, id, NOW));
+  // A vehicle lane with no wait ("N/A") is also incomplete.
+  const noVehicleLane = XML.replace(/(<title>Brownsville - B&amp;M[\s\S]*?)General Lanes: At 6:00 am CST 60 min delay 2 lane\(s\) open/, "$1General Lanes: N/A");
+  assert.notEqual(noVehicleLane, XML);
+  noNumbers(buildBridgeBlock(noVehicleLane, "bm", NOW));
+  assert.equal(state(buildBridgeBlock(noVehicleLane, "gateway", NOW)), "live", "other bridges are unaffected");
+  // Vehicles closed is a real answer, not missing data.
+  const closed = XML.replace(/(<title>Brownsville - Gateway[\s\S]*?)General Lanes: At 7:00 am CST 60 min delay 2 lane\(s\) open/, "$1General Lanes: Lanes Closed");
+  assert.match(text(rows(buildBridgeBlock(closed, "gateway", NOW)).Vehicles), /Closed/);
+}
+
 // ---- applyBridgeBlock ----
 assert.equal(applyBridgeBlock("<p>no marker</p>", "X"), null);
 assert.equal(applyBridgeBlock("a<!--bwt:bridge-->old<!--/bwt:bridge-->b", "$&X"), "a<!--bwt:bridge-->$&X<!--/bwt:bridge-->b");

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import html
+import json
 import re
 import unittest
 from pathlib import Path
@@ -39,6 +40,15 @@ class BridgePageMarkupTest(unittest.TestCase):
             self.assertIn(f"{short} Bridge Wait Time Today", h1, name)
             self.assertIn(f"Tiempo de espera hoy en {short}", h1, name)
             self.assertIn(f'<link rel="canonical" href="https://brownsvillewaittimes.com/{name}/" />', src)
+
+    def test_structured_data_matches_the_page(self) -> None:
+        for name in BRIDGES:
+            src = page(name)
+            ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', src, re.S).group(1))
+            title = html.unescape(re.search(r"<title[^>]*>([^<]*)</title>", src).group(1))
+            desc = html.unescape(re.search(r'<meta name="description" content="([^"]*)"', src).group(1))
+            self.assertEqual(ld["name"], title, name)
+            self.assertEqual(ld["description"], desc, name)
 
     def test_wait_block_sits_above_the_amenities(self) -> None:
         for name in BRIDGES:

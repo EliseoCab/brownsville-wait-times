@@ -307,6 +307,7 @@ export function buildBridgeBlock(xml, id, nowMs = Date.now()) {
   if (nowMs - newest > BRIDGE_MAX_AGE_MS || newest - nowMs > BRIDGE_FUTURE_SLACK_MS) return bridgeUnavailable(short);
 
   const rows = [];
+  let hasVehicles = false;
   for (const [section, laneRe, label] of LANE_SPECS) {
     const lane = lanesInSection(sectionBody(item.description, section)).find((l) => laneRe.test(l.name));
     if (!lane) continue;
@@ -323,8 +324,11 @@ export function buildBridgeBlock(xml, id, nowMs = Date.now()) {
     else if (lane.pending) status = `<span class="lane-wait">${bi("Update pending", "Actualización pendiente")}</span>`;
     else continue; // N/A: the bridge does not offer this lane
     rows.push(`<li><strong>${bi(label, LANE_ES[label] || label)}</strong>${status}</li>`);
+    if (label === "Vehicles") hasVehicles = true;
   }
-  if (!rows.length) return bridgeUnavailable(short);
+  // The vehicle wait is what most visitors come for: without it (for example CBP renamed the section) the
+  // block would look live but be incomplete, so say "unavailable" instead.
+  if (!hasVehicles) return bridgeUnavailable(short);
 
   const { full, iso } = formatStamp(newest);
   const hours = item.hoursText
