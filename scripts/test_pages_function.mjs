@@ -134,6 +134,61 @@ for (const [label, kv] of [
   assert.equal(post.body, "STATIC-XML");
 }
 
+// Duplicate hosts 301 to the canonical origin, keeping path and query; nothing else redirects.
+{
+  const redirect = async (url, kv = kvStore(FULL), method = "GET", flag = "1", flagSet = true) => {
+    let nextCalls = 0;
+    const res = await onRequest({
+      request: new Request(url, { method }),
+      env: { ...(kv === undefined ? {} : { BWT_KV: kv }), ...(flagSet ? { REDIRECT_DUPLICATE_HOSTS: flag } : {}) },
+      next: async () => { nextCalls += 1; return new Response("static", { headers: { "content-type": "text/html" } }); },
+    });
+    return { res, nextCalls };
+  };
+  for (const [from, to] of [
+    ["https://www.brownsvillewaittimes.com/", "https://brownsvillewaittimes.com/"],
+    ["https://www.brownsvillewaittimes.com/bm/", "https://brownsvillewaittimes.com/bm/"],
+    ["https://brownsville-wait-times.pages.dev/", "https://brownsvillewaittimes.com/"],
+    ["https://brownsville-wait-times.pages.dev/gateway/?x=1", "https://brownsvillewaittimes.com/gateway/?x=1"],
+    ["https://brownsville-wait-times.pages.dev/data/bwt.xml", "https://brownsvillewaittimes.com/data/bwt.xml"],
+  ]) {
+    for (const method of ["GET", "HEAD"]) {
+      const { res, nextCalls } = await redirect(from, undefined, method);
+      assert.equal(res.status, 301, `${method} ${from}`);
+      assert.equal(res.headers.get("location"), to, `${method} ${from}`);
+      assert.equal(nextCalls, 0, from);
+    }
+  }
+  // Redirects do not depend on the KV binding.
+  const noKv = await redirect("https://www.brownsvillewaittimes.com/privacy/", undefined, "GET");
+  assert.equal(noKv.res.status, 301);
+  const noKv2 = await onRequest({
+    request: new Request("https://www.brownsvillewaittimes.com/privacy/"),
+    env: { REDIRECT_DUPLICATE_HOSTS: "1" },
+    next: async () => new Response("static"),
+  });
+  assert.equal(noKv2.status, 301);
+  // Flag off (unset or not "1"): no redirect at all.
+  for (const flag of [undefined, "", "0", "true"]) {
+    const { res, nextCalls } = await redirect("https://www.brownsvillewaittimes.com/", undefined, "GET", flag, flag !== undefined);
+    assert.notEqual(res.status, 301, `flag ${flag}`);
+    assert.equal(nextCalls > 0 || res.status === 200, true);
+  }
+  // The canonical host, preview deployments, look-alike hosts and non-GET requests are not redirected.
+  for (const url of [
+    "https://brownsvillewaittimes.com/",
+    "https://abc123.brownsville-wait-times.pages.dev/",
+    "https://main.brownsville-wait-times.pages.dev/bm/",
+    "https://evil-www.brownsvillewaittimes.com/",
+    "https://www.brownsvillewaittimes.com.example.com/",
+  ]) {
+    const { res } = await redirect(url);
+    assert.notEqual(res.status, 301, url);
+  }
+  const post = await redirect("https://www.brownsvillewaittimes.com/", undefined, "POST");
+  assert.notEqual(post.res.status, 301);
+}
+
 // _headers ships the security headers that static files get on the live site, and stage-site copies it.
 {
   const headers = fs.readFileSync(path.join(ROOT, "_headers"), "utf8");
