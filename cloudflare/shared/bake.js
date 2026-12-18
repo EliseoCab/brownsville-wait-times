@@ -279,7 +279,10 @@ export function applyFields(page, fields) {
 // One bridge's wait times as bilingual HTML for the <!--bwt:bridge--> marker. Built by the Pages Function
 // from the raw CBP XML in KV, so the Worker and the homepage fields are untouched.
 export const BRIDGE_MAX_AGE_MS = 3 * 60 * 60 * 1000; // older than this: show "unavailable", never old numbers
-const BRIDGE_FUTURE_SLACK_MS = 15 * 60 * 1000; // a stamp this far ahead of the clock is not trusted either
+// CBP stamps a report with the next hour (posted at 8:45 it reads "At 9:00 am"), so a stamp up to an hour ahead of
+// the clock is normal. Further ahead than this is not trusted (for example a "11:30 pm" stamp placed on today just
+// after midnight when the feed has no Date line).
+const BRIDGE_FUTURE_SLACK_MS = 90 * 60 * 1000;
 export const BRIDGE_PAGE_IDS = { "/bm/": "bm", "/gateway/": "gateway", "/veterans/": "veterans", "/los-indios/": "los_indios" };
 const LANE_ES = {
   Vehicles: "Vehículos", Ready: "Ready", SENTRI: "SENTRI", Pedestrian: "Peatones",

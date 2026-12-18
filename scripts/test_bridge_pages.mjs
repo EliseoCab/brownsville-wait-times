@@ -158,9 +158,23 @@ noNumbers(buildBridgeBlock("<rss>garbage</rss>", "gateway", NOW));
   const feedAt = Date.UTC(2026, 11, 6, 13, 15, 6); // the feed's pubDate to the second
   assert.equal(state(buildBridgeBlock(night, "los_indios", feedAt + BRIDGE_MAX_AGE_MS)), "live");
   noNumbers(buildBridgeBlock(night, "los_indios", feedAt + BRIDGE_MAX_AGE_MS + 1));
-  noNumbers(buildBridgeBlock(night, "los_indios", feedAt - 16 * 60 * 1000));
+  noNumbers(buildBridgeBlock(night, "los_indios", feedAt - 91 * 60 * 1000));
   // No report times and no publish time at all: nothing to judge freshness by.
   noNumbers(buildBridgeBlock(night.replace(/<pubDate>[^<]*<\/pubDate>/g, ""), "los_indios", NOW));
+}
+
+{
+  // CBP stamps the next hour: posted at 8:45 am it reads "At 9:00 am". Veterans' newest stamp is 7:00 am CST (13:00 UTC).
+  const stamp = Date.UTC(2026, 11, 6, 13, 0);
+  const MIN = 60 * 1000;
+  for (const ahead of [0, 15, 45, 60, 89]) {
+    assert.equal(state(buildBridgeBlock(XML, "veterans", stamp - ahead * MIN)), "live", `${ahead} min early`);
+  }
+  assert.equal(state(buildBridgeBlock(XML, "veterans", stamp - 90 * MIN)), "live", "exactly 90 min early is the limit");
+  noNumbers(buildBridgeBlock(XML, "veterans", stamp - 90 * MIN - 1));
+  noNumbers(buildBridgeBlock(XML, "veterans", stamp - 2 * 60 * MIN));
+  // The midnight case is still rejected: no Date line, 12:10 am, a "6:00 am" stamp placed on today is 5h50 ahead.
+  noNumbers(buildBridgeBlock(XML.replace(/Date: 12\/6\/2026/g, ""), "bm", Date.UTC(2026, 11, 7, 6, 10)));
 }
 
 // ---- applyBridgeBlock ----
