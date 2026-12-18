@@ -18,8 +18,8 @@ const BRIDGE_LABELS = {
 };
 const LANE_SPECS = [
   ["Passenger Vehicles", /general/i, "Vehicles", "passenger-general"],
-  ["Passenger Vehicles", /ready/i, "Ready", null],
-  ["Passenger Vehicles", /sentri/i, "SENTRI", null],
+  ["Passenger Vehicles", /ready/i, "Ready", "passenger-other"],
+  ["Passenger Vehicles", /sentri/i, "SENTRI", "passenger-other"],
   ["Pedestrian", /general/i, "Pedestrian", null],
   ["Pedestrian", /ready/i, "Pedestrian Ready", null],
   ["Commercial Vehicles", /general/i, "Commercial", null],
@@ -204,7 +204,8 @@ function lanePhrase(label, lane) {
 function bridgePhrases(item) {
   const phrases = [];
   let general = null;
-  if (!item.present) return [phrases, general];
+  const others = [];
+  if (!item.present) return [phrases, general, others];
   for (const [section, laneRe, label, role] of LANE_SPECS) {
     const body = sectionBody(item.description, section);
     const chosen = lanesInSection(body).find((l) => laneRe.test(l.name));
@@ -212,8 +213,9 @@ function bridgePhrases(item) {
     const phrase = lanePhrase(label, chosen);
     if (phrase) phrases.push(phrase);
     if (role === "passenger-general" && chosen.delay !== null) general = chosen.delay;
+    if (role === "passenger-other" && chosen.delay !== null) others.push(chosen.delay);
   }
-  return [phrases, general];
+  return [phrases, general, others];
 }
 function channelPubdate(xml) {
   const m = /<pubDate>\s*([^<]+?)\s*<\/pubDate>/i.exec(xml);
@@ -226,12 +228,14 @@ export function buildFields(xml, nowMs = Date.now()) {
   const items = parseBridgeItems(xml, nowMs);
   const parts = [];
   const generals = [];
+  const readySentri = [];
   let newest = null;
   for (const spec of BRIDGES) {
     const item = items[spec.id] || { id: spec.id, present: false, stamps: [], hoursText: "", description: "" };
     const [short, mexico] = BRIDGE_LABELS[spec.id];
-    const [phrases, general] = bridgePhrases(item);
+    const [phrases, general, others] = bridgePhrases(item);
     if (general !== null) generals.push([general, short]);
+    for (const o of others) readySentri.push([o, short]);
     const inewest = item.stamps.length ? Math.max(...item.stamps) : null;
     if (inewest !== null && (newest === null || inewest > newest)) newest = inewest;
     if (inewest !== null) phrases.push(`Updated ${formatStamp(inewest).clock}`);
@@ -245,11 +249,14 @@ export function buildFields(xml, nowMs = Date.now()) {
   if (newest !== null) ({ full, iso } = formatStamp(newest));
 
   let shortText, longText, shortHint, longHint;
-  if (generals.length) {
-    const ordered = [...generals].sort((a, b) => a[0] - b[0]);
+  // When every general lane is closed, the cards use the Ready and SENTRI lanes instead.
+  const pool = generals.length ? generals : readySentri;
+  const poolLabel = generals.length ? "general lanes" : "Ready/SENTRI lanes";
+  if (pool.length) {
+    const ordered = [...pool].sort((a, b) => a[0] - b[0]);
     const lo = ordered[0], hi = ordered[ordered.length - 1];
     shortText = `${lo[0]} min`; longText = `${hi[0]} min`;
-    shortHint = `${lo[1]} · general lanes`; longHint = `${hi[1]} · general lanes`;
+    shortHint = `${lo[1]} · ${poolLabel}`; longHint = `${hi[1]} · ${poolLabel}`;
   } else {
     shortText = longText = "—";
     shortHint = "Across open general lanes";

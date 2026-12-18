@@ -30,8 +30,8 @@ BRIDGE_LABELS = {
 # section name, lane name pattern, visible label, stat role
 LANE_SPECS = (
     ("Passenger Vehicles", r"general", "Vehicles", "passenger-general"),
-    ("Passenger Vehicles", r"ready", "Ready", None),
-    ("Passenger Vehicles", r"sentri", "SENTRI", None),
+    ("Passenger Vehicles", r"ready", "Ready", "passenger-other"),
+    ("Passenger Vehicles", r"sentri", "SENTRI", "passenger-other"),
     ("Pedestrian", r"general", "Pedestrian", None),
     ("Pedestrian", r"ready", "Pedestrian Ready", None),
     ("Commercial Vehicles", r"general", "Commercial", None),
@@ -92,11 +92,12 @@ def lane_phrase(label: str, lane: rss.LaneReading) -> str | None:
     return None
 
 
-def bridge_phrases(item: rss.BridgeItem) -> tuple[list[str], int | None]:
+def bridge_phrases(item: rss.BridgeItem) -> tuple[list[str], int | None, list[int]]:
     phrases: list[str] = []
     general: int | None = None
+    others: list[int] = []
     if not item.present:
-        return phrases, general
+        return phrases, general, others
     for section_name, lane_re, label, role in LANE_SPECS:
         body = rss.section_body(item.description, section_name)
         chosen = None
@@ -111,7 +112,9 @@ def bridge_phrases(item: rss.BridgeItem) -> tuple[list[str], int | None]:
             phrases.append(phrase)
         if role == "passenger-general" and chosen.delay_minutes is not None:
             general = chosen.delay_minutes
-    return phrases, general
+        if role == "passenger-other" and chosen.delay_minutes is not None:
+            others.append(chosen.delay_minutes)
+    return phrases, general, others
 
 
 def build_fields(xml: str, now: datetime | None = None) -> dict[str, str]:
@@ -119,14 +122,16 @@ def build_fields(xml: str, now: datetime | None = None) -> dict[str, str]:
     items = rss.parse_bridge_items(xml, now)
     parts: list[str] = []
     generals: list[tuple[int, str]] = []
+    ready_sentri: list[tuple[int, str]] = []
     newest: datetime | None = None
 
     for spec in rss.BRIDGES:
         item = items.get(spec["id"]) or rss.empty_item(spec)
         short, mexico = BRIDGE_LABELS[spec["id"]]
-        phrases, general = bridge_phrases(item)
+        phrases, general, others = bridge_phrases(item)
         if general is not None:
             generals.append((general, short))
+        ready_sentri.extend((o, short) for o in others)
         if item.newest and (newest is None or item.newest > newest):
             newest = item.newest
         if item.newest:
@@ -151,14 +156,17 @@ def build_fields(xml: str, now: datetime | None = None) -> dict[str, str]:
     else:
         full, _clock, iso = format_stamp(newest)
 
-    if generals:
-        ordered = sorted(generals, key=lambda pair: pair[0])
+    # When every general lane is closed, the cards use the Ready and SENTRI lanes instead.
+    pool = generals or ready_sentri
+    pool_label = "general lanes" if generals else "Ready/SENTRI lanes"
+    if pool:
+        ordered = sorted(pool, key=lambda pair: pair[0])
         short_mins, short_name = ordered[0]
         long_mins, long_name = ordered[-1]
         short_text = f"{short_mins} min"
         long_text = f"{long_mins} min"
-        short_hint = f"{short_name} · general lanes"
-        long_hint = f"{long_name} · general lanes"
+        short_hint = f"{short_name} · {pool_label}"
+        long_hint = f"{long_name} · {pool_label}"
     else:
         short_text = long_text = "—"
         short_hint = "Across open general lanes"

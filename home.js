@@ -209,6 +209,9 @@
         noFast: "No open FAST lanes reported",
         pendingNoTimes: "Update pending from CBP (no new wait estimates yet)",
         generalLanes: "general lanes",
+        readySentriLanes: "Ready/SENTRI lanes",
+        readyLanes: "Ready lanes",
+        fastLanes: "FAST lanes",
         sentri: "SENTRI",
         fast: "FAST",
         pending: "pending"
@@ -406,6 +409,9 @@
         noFast: "No hay carriles FAST abiertos",
         pendingNoTimes: "Actualización pendiente de CBP (aún no hay estimaciones)",
         generalLanes: "carriles generales",
+        readySentriLanes: "carriles Ready/SENTRI",
+        readyLanes: "carriles Ready",
+        fastLanes: "carriles FAST",
         sentri: "SENTRI",
         fast: "FAST",
         pending: "pendiente"
@@ -1383,18 +1389,28 @@
     function updateSummary(data) {
       applyStatCardLabels();
       const mode = filterGeneralMode();
-      const generalWaits = [];
+      let generalWaits = [];
+      const otherWaits = [];
 
       const items = data && data.items ? data.items : [];
       for (const port of items) {
         for (const sec of port.sections) {
           for (const lane of sec.lanes) {
             if (lane.wait.minutes == null) continue;
-            if (sec.key === mode && /general/i.test(lane.name) && !/sentri|ready|fast/i.test(lane.name)) {
+            if (sec.key !== mode) continue;
+            if (/general/i.test(lane.name) && !/sentri|ready|fast/i.test(lane.name)) {
               generalWaits.push({ mins: lane.wait.minutes, port: port.meta.short });
+            } else if (/sentri|ready|fast/i.test(lane.name)) {
+              otherWaits.push({ mins: lane.wait.minutes, port: port.meta.short });
             }
           }
         }
+      }
+      // When every general lane is closed, the cards use the Ready/SENTRI/FAST lanes and say so.
+      let laneLabel = t("generalLanes");
+      if (!generalWaits.length && otherWaits.length) {
+        generalWaits = otherWaits;
+        laneLabel = t(mode === "pedestrian" ? "readyLanes" : mode === "commercial" ? "fastLanes" : "readySentriLanes");
       }
 
       const shortEl = document.getElementById("statShort");
@@ -1408,10 +1424,10 @@
         const worst = generalWaits[generalWaits.length - 1];
         shortEl.textContent = best.mins + " min";
         shortEl.className = "stat " + waitToneClass(best.mins);
-        shortHint.textContent = best.port + " · " + t("generalLanes");
+        shortHint.textContent = best.port + " · " + laneLabel;
         longEl.textContent = worst.mins + " min";
         longEl.className = "stat " + waitToneClass(worst.mins);
-        longHint.textContent = worst.port + " · " + t("generalLanes");
+        longHint.textContent = worst.port + " · " + laneLabel;
       } else {
         shortEl.textContent = "—";
         shortEl.className = "stat";

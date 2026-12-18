@@ -6,7 +6,7 @@ from __future__ import annotations
 import sys
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -189,6 +189,69 @@ class BakeStaticWaitsTest(unittest.TestCase):
         self.assertIn("Contraer", both)
         css = (ROOT / "home.css").read_text(encoding="utf-8")
         self.assertIn(".crowd-source:not([open]) > .crowd-collapse { display: none; }", css)
+
+
+CLOSED_GENERAL = feed(
+    item(
+        "Brownsville - B&amp;M",
+        "24 hrs/day",
+        "11/9/2026",
+        "<h4><b>Passenger Vehicles</b></h4> "
+        "General Lanes: Lanes Closed "
+        "Sentri Lanes: N/A "
+        "Ready Lanes: At 9:00 am CST 90 min delay 4 lane(s) open",
+    ),
+    item(
+        "Brownsville - Gateway",
+        "24 hrs/day",
+        "11/9/2026",
+        "<h4><b>Passenger Vehicles</b></h4> "
+        "General Lanes: Lanes Closed "
+        "Ready Lanes: At 9:00 am CST 45 min delay 3 lane(s) open",
+    ),
+    item(
+        "Brownsville - Veterans International",
+        "6 am-Midnight",
+        "11/9/2026",
+        "<h4><b>Passenger Vehicles</b></h4> "
+        "General Lanes: Lanes Closed "
+        "Sentri Lanes: At 9:00 am CST 5 min delay 2 lane(s) open "
+        "Ready Lanes: At 9:00 am CST 60 min delay 3 lane(s) open",
+    ),
+    item(
+        "Brownsville - Los Indios",
+        "6 am-10 pm",
+        "11/9/2026",
+        "<h4><b>Passenger Vehicles</b></h4> "
+        "General Lanes: Lanes Closed "
+        "Ready Lanes: At 9:00 am CST 45 min delay 2 lane(s) open",
+    ),
+)
+
+
+class CardsWhenGeneralLanesClosedTest(unittest.TestCase):
+    """Shortest/longest cards fall back to Ready/SENTRI lanes when no general lane has a wait."""
+
+    def _fields(self, xml: str) -> dict[str, str]:
+        return bake.build_fields(xml, datetime(2026, 11, 9, 15, 10, tzinfo=timezone.utc))
+
+    def test_fallback_uses_ready_and_sentri_and_says_so(self) -> None:
+        f = self._fields(CLOSED_GENERAL)
+        self.assertEqual(f["short"], "5 min")
+        self.assertEqual(f["short-hint"], "Veterans · Ready/SENTRI lanes")
+        self.assertEqual(f["long"], "90 min")
+        self.assertEqual(f["long-hint"], "B&amp;M · Ready/SENTRI lanes")
+
+    def test_general_lanes_still_win_when_any_is_open(self) -> None:
+        f = self._fields(FIXTURE)
+        self.assertEqual(f["short-hint"], "Los Indios · general lanes")
+        self.assertEqual(f["long-hint"], "Veterans · general lanes")
+
+    def test_nothing_open_keeps_the_dash(self) -> None:
+        xml = CLOSED_GENERAL.replace("90 min delay", "N/A zzz").replace("45 min delay", "N/A zzz").replace("60 min delay", "N/A zzz").replace("5 min delay", "N/A zzz")
+        f = self._fields(xml)
+        self.assertEqual(f["short"], "—")
+        self.assertEqual(f["short-hint"], "Across open general lanes")
 
 
 if __name__ == "__main__":
