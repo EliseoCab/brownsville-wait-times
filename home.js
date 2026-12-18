@@ -412,7 +412,16 @@
       }
     };
 
-    let currentLang = "en";
+    // No saved choice: follow the browser's language list (same rule as the early script in each page's <head>).
+    function browserLang() {
+      const prefs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+      for (let i = 0; i < prefs.length; i++) {
+        const p = String(prefs[i]).toLowerCase().split("-")[0];
+        if (p === "es" || p === "en") return p;
+      }
+      return "en";
+    }
+    let currentLang = browserLang();
     try {
       const savedLang = localStorage.getItem(LANG_KEY);
       if (savedLang === "es" || savedLang === "en") currentLang = savedLang;
