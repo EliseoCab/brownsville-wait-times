@@ -162,5 +162,55 @@ class LiveCamsSpaceTest(unittest.TestCase):
         self.assertIn('.live-cams[data-state="checking"] .live-cams-grid,\n.live-cams[data-state="checking"] .live-cams-credit {\n  display: none;', self.css)
 
 
+class HomepageFaqTest(unittest.TestCase):
+    """The collapsed FAQ and its FAQPage markup say exactly the same thing."""
+
+    def setUp(self) -> None:
+        self.page = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.app = (ROOT / "home.js").read_text(encoding="utf-8")
+
+    def _visible(self) -> list[tuple[str, str]]:
+        sec = re.search(r'<section class="faq" id="faq".*?</section>', self.page, re.S)
+        self.assertIsNotNone(sec, "homepage needs the FAQ section")
+        items = re.findall(
+            r'<details class="faq-item">\s*<summary><span data-i18n="(faq\dq)">([^<]*)</span></summary>'
+            r'\s*<p data-i18n="(faq\da)">([^<]*)</p>',
+            sec.group(0),
+        )
+        return [(html.unescape(q), html.unescape(a)) for _, q, _, a in items]
+
+    def _markup(self) -> list[tuple[str, str]]:
+        import json
+        for raw in re.findall(r'<script type="application/ld\+json">(.*?)</script>', self.page, re.S):
+            data = json.loads(raw)
+            if data.get("@type") == "FAQPage":
+                return [(e["name"], e["acceptedAnswer"]["text"]) for e in data["mainEntity"]]
+        self.fail("no FAQPage JSON-LD")
+
+    def test_markup_matches_visible_text_exactly(self) -> None:
+        visible = self._visible()
+        self.assertGreaterEqual(len(visible), 3)
+        self.assertEqual(visible, self._markup())
+
+    def test_faq_is_collapsed_and_last_thing_in_main(self) -> None:
+        self.assertNotRegex(self.page, r"<details[^>]*\sopen")
+        main = self.page.split("<main", 1)[1].split("</main>", 1)[0]
+        self.assertIn('class="faq"', main.split('class="disclaimer"', 1)[1])
+        self.assertNotIn("<section", main.split('class="faq"', 1)[1].split("</section>", 1)[1])
+
+    def test_every_faq_string_has_english_and_spanish(self) -> None:
+        en = self.app.split('pageTitle: "', 2)[1]
+        es = self.app.split('pageTitle: "', 2)[2]
+        keys = ["faqTitle"] + [f"faq{i}{k}" for i in range(1, len(self._visible()) + 1) for k in "qa"]
+        for key in keys:
+            self.assertRegex(en, rf"\b{key}: \"")
+            self.assertRegex(es, rf"\b{key}: \"")
+        for i, (q, a) in enumerate(self._visible(), 1):
+            m = re.search(rf'\bfaq{i}q: "((?:[^"\\]|\\.)*)"', en)
+            self.assertEqual(m.group(1), q)
+            m = re.search(rf'\bfaq{i}a: "((?:[^"\\]|\\.)*)"', en)
+            self.assertEqual(m.group(1), a)
+
+
 if __name__ == "__main__":
     unittest.main()
