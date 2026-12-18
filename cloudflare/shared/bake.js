@@ -18,8 +18,8 @@ const BRIDGE_LABELS = {
 };
 const LANE_SPECS = [
   ["Passenger Vehicles", /general/i, "Vehicles", "passenger-general"],
-  ["Passenger Vehicles", /ready/i, "Ready", "passenger-other"],
-  ["Passenger Vehicles", /sentri/i, "SENTRI", "passenger-other"],
+  ["Passenger Vehicles", /ready/i, "Ready", "passenger-ready"],
+  ["Passenger Vehicles", /sentri/i, "SENTRI", "passenger-sentri"],
   ["Pedestrian", /general/i, "Pedestrian", null],
   ["Pedestrian", /ready/i, "Pedestrian Ready", null],
   ["Commercial Vehicles", /general/i, "Commercial", null],
@@ -201,21 +201,21 @@ function lanePhrase(label, lane) {
   if (lane.pending) return `${label} update pending`;
   return null;
 }
+// Passenger-vehicle lane kinds the shortest/longest cards compare, in tie-break order.
+const CARD_KINDS = { "passenger-general": [0, "general lanes"], "passenger-ready": [1, "Ready lanes"], "passenger-sentri": [2, "SENTRI lanes"] };
 function bridgePhrases(item) {
   const phrases = [];
-  let general = null;
-  const others = [];
-  if (!item.present) return [phrases, general, others];
+  const waits = [];
+  if (!item.present) return [phrases, waits];
   for (const [section, laneRe, label, role] of LANE_SPECS) {
     const body = sectionBody(item.description, section);
     const chosen = lanesInSection(body).find((l) => laneRe.test(l.name));
     if (!chosen) continue;
     const phrase = lanePhrase(label, chosen);
     if (phrase) phrases.push(phrase);
-    if (role === "passenger-general" && chosen.delay !== null) general = chosen.delay;
-    if (role === "passenger-other" && chosen.delay !== null) others.push(chosen.delay);
+    if (CARD_KINDS[role] && chosen.delay !== null) waits.push([chosen.delay, ...CARD_KINDS[role]]);
   }
-  return [phrases, general, others];
+  return [phrases, waits];
 }
 function channelPubdate(xml) {
   const m = /<pubDate>\s*([^<]+?)\s*<\/pubDate>/i.exec(xml);
@@ -227,15 +227,13 @@ function channelPubdate(xml) {
 export function buildFields(xml, nowMs = Date.now()) {
   const items = parseBridgeItems(xml, nowMs);
   const parts = [];
-  const generals = [];
-  const readySentri = [];
+  const pool = []; // [minutes, kind rank, kind label, bridge order, bridge name]
   let newest = null;
   for (const spec of BRIDGES) {
     const item = items[spec.id] || { id: spec.id, present: false, stamps: [], hoursText: "", description: "" };
     const [short, mexico] = BRIDGE_LABELS[spec.id];
-    const [phrases, general, others] = bridgePhrases(item);
-    if (general !== null) generals.push([general, short]);
-    for (const o of others) readySentri.push([o, short]);
+    const [phrases, waits] = bridgePhrases(item);
+    for (const [mins, rank, label] of waits) pool.push([mins, rank, label, BRIDGES.indexOf(spec), short]);
     const inewest = item.stamps.length ? Math.max(...item.stamps) : null;
     if (inewest !== null && (newest === null || inewest > newest)) newest = inewest;
     if (inewest !== null) phrases.push(`Updated ${formatStamp(inewest).clock}`);
@@ -249,14 +247,12 @@ export function buildFields(xml, nowMs = Date.now()) {
   if (newest !== null) ({ full, iso } = formatStamp(newest));
 
   let shortText, longText, shortHint, longHint;
-  // When every general lane is closed, the cards use the Ready and SENTRI lanes instead.
-  const pool = generals.length ? generals : readySentri;
-  const poolLabel = generals.length ? "general lanes" : "Ready/SENTRI lanes";
+  // The cards show the shortest and longest vehicle wait across general, Ready and SENTRI lanes.
   if (pool.length) {
-    const ordered = [...pool].sort((a, b) => a[0] - b[0]);
+    const ordered = [...pool].sort((a, b) => a[0] - b[0] || a[3] - b[3] || a[1] - b[1]);
     const lo = ordered[0], hi = ordered[ordered.length - 1];
     shortText = `${lo[0]} min`; longText = `${hi[0]} min`;
-    shortHint = `${lo[1]} · ${poolLabel}`; longHint = `${hi[1]} · ${poolLabel}`;
+    shortHint = `${lo[4]} · ${lo[2]}`; longHint = `${hi[4]} · ${hi[2]}`;
   } else {
     shortText = longText = "—";
     shortHint = "Across open general lanes";
