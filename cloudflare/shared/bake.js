@@ -302,9 +302,13 @@ function bridgeUnavailable(short) {
 export function buildBridgeBlock(xml, id, nowMs = Date.now()) {
   const [short] = BRIDGE_LABELS[id];
   const item = parseBridgeItems(xml, nowMs)[id];
-  if (!item || !item.present || !item.stamps.length) return bridgeUnavailable(short);
-  const newest = Math.max(...item.stamps);
-  if (nowMs - newest > BRIDGE_MAX_AGE_MS || newest - nowMs > BRIDGE_FUTURE_SLACK_MS) return bridgeUnavailable(short);
+  if (!item || !item.present) return bridgeUnavailable(short);
+  // Freshness comes from the lane report times. A bridge that is closed (all lanes "Lanes Closed") has none,
+  // so fall back to the feed's own publish time, as the homepage does.
+  const newest = item.stamps.length ? Math.max(...item.stamps) : channelPubdate(xml);
+  if (newest === null || nowMs - newest > BRIDGE_MAX_AGE_MS || newest - nowMs > BRIDGE_FUTURE_SLACK_MS) {
+    return bridgeUnavailable(short);
+  }
 
   const rows = [];
   let hasVehicles = false;

@@ -139,6 +139,30 @@ noNumbers(buildBridgeBlock("<rss>garbage</rss>", "gateway", NOW));
   assert.match(text(rows(buildBridgeBlock(closed, "gateway", NOW)).Vehicles), /Closed/);
 }
 
+{
+  // A bridge closed overnight has no "At ..." report times: freshness comes from the feed's publish time
+  // (Dec 6 08:15 EST = 7:15 am CST = 13:15 UTC), and the block still answers "Closed" with the hours.
+  const closedItem = (id, titleRe) =>
+    XML.replace(new RegExp(`(<title>${titleRe}[\\s\\S]*?</description>)`), (m) => m.replace(/At [0-9:]+ [ap]m CST \d+ min delay \d+ lane\(s\) open/g, "Lanes Closed"));
+  const night = closedItem("los_indios", "Brownsville - Los Indios");
+  assert.ok(!/Los Indios[\s\S]*?At [0-9:]+ [ap]m CST[\s\S]*?<\/item>/.test(night.split("<item>").find((b) => b.includes("Los Indios"))), "no stamps left in the Los Indios item");
+  const b = buildBridgeBlock(night, "los_indios", NOW);
+  assert.equal(state(b), "live");
+  assert.match(text(rows(b).Vehicles), /Closed/);
+  assert.match(text(b), /Hours Horario : 6 am-10 pm/);
+  assert.ok(b.includes("Dec 6, 2026 · 7:15 am CST"), "uses the feed publish time");
+  assert.ok(b.includes('<time datetime="2026-12-06T07:15-06:00">'));
+  // Other bridges in the same feed keep their own report times.
+  assert.ok(buildBridgeBlock(night, "gateway", NOW).includes("7:00 am CST"));
+  // The 3 hour limit applies to the feed time too, and to the future.
+  const feedAt = Date.UTC(2026, 11, 6, 13, 15, 6); // the feed's pubDate to the second
+  assert.equal(state(buildBridgeBlock(night, "los_indios", feedAt + BRIDGE_MAX_AGE_MS)), "live");
+  noNumbers(buildBridgeBlock(night, "los_indios", feedAt + BRIDGE_MAX_AGE_MS + 1));
+  noNumbers(buildBridgeBlock(night, "los_indios", feedAt - 16 * 60 * 1000));
+  // No report times and no publish time at all: nothing to judge freshness by.
+  noNumbers(buildBridgeBlock(night.replace(/<pubDate>[^<]*<\/pubDate>/g, ""), "los_indios", NOW));
+}
+
 // ---- applyBridgeBlock ----
 assert.equal(applyBridgeBlock("<p>no marker</p>", "X"), null);
 assert.equal(applyBridgeBlock("a<!--bwt:bridge-->old<!--/bwt:bridge-->b", "$&X"), "a<!--bwt:bridge-->$&X<!--/bwt:bridge-->b");
