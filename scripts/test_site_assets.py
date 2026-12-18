@@ -132,5 +132,35 @@ class HomepageCopyTest(unittest.TestCase):
         self.assertNotIn("white-space: nowrap", css.split(".hero h1 {", 1)[1].split("}", 1)[0])
 
 
+class LiveCamsSpaceTest(unittest.TestCase):
+    """While the cameras are checked, the space they take once online is held, so the toolbar below does not jump."""
+
+    def setUp(self) -> None:
+        self.css = (ROOT / "home.css").read_text(encoding="utf-8")
+
+    def test_checking_state_holds_two_card_placeholders(self) -> None:
+        css = self.css
+        self.assertIn('.live-cams[data-state="checking"] .live-cams-grid {\n  display: grid;', css)
+        block = css.split('.live-cams[data-state="checking"] .live-cams-grid::before,', 1)[1].split("}", 1)[0]
+        self.assertIn('.live-cams[data-state="checking"] .live-cams-grid::after', block)
+        self.assertIn('content: ""', block)
+        self.assertIn("aspect-ratio: 16 / 10;", block)
+        self.assertIn("box-sizing: content-box;", block)
+
+    def test_phone_placeholders_match_the_16_9_frames(self) -> None:
+        phone = self.css.rsplit("@media (max-width: 560px) {", 1)[1]
+        self.assertIn('.live-cams[data-state="checking"] .live-cams-grid::before', phone)
+        self.assertIn("aspect-ratio: 16 / 9;", phone)
+
+    def test_credit_line_space_is_reserved_but_invisible(self) -> None:
+        block = self.css.rsplit('.live-cams[data-state="checking"] .live-cams-credit {', 1)[1].split("}", 1)[0]
+        self.assertIn("display: block;", block)
+        self.assertIn("visibility: hidden;", block)
+
+    def test_online_and_offline_rules_are_unchanged(self) -> None:
+        self.assertIn('.live-cams[data-state="offline"] .live-cams-grid,\n.live-cams[data-state="offline"] .live-cams-credit,', self.css)
+        self.assertIn('.live-cams[data-state="checking"] .live-cams-grid,\n.live-cams[data-state="checking"] .live-cams-credit {\n  display: none;', self.css)
+
+
 if __name__ == "__main__":
     unittest.main()
