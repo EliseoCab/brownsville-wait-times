@@ -17,12 +17,27 @@ const KV_FILES = {
 };
 const KV_CACHE = "public, max-age=60";
 
+// Duplicate hostnames that serve the same site; they 301 to the canonical origin.
+// Exact hosts only: preview deployments (<hash>.brownsville-wait-times.pages.dev) are not listed.
+const CANONICAL_ORIGIN = "https://brownsvillewaittimes.com";
+const DUPLICATE_HOSTS = new Set(["www.brownsvillewaittimes.com", "brownsville-wait-times.pages.dev"]);
+
 export async function onRequest(context) {
   const { request, env, next } = context;
-  const kv = env.BWT_KV;
-  if (!kv || (request.method !== "GET" && request.method !== "HEAD")) return next();
+  if (request.method !== "GET" && request.method !== "HEAD") return next();
 
-  const { pathname } = new URL(request.url);
+  const { hostname, pathname, search } = new URL(request.url);
+  // Off by default (repo rule for risky changes): set REDIRECT_DUPLICATE_HOSTS=1 in the Pages project to turn on.
+  if (env.REDIRECT_DUPLICATE_HOSTS === "1" && DUPLICATE_HOSTS.has(hostname)) {
+    return new Response(null, {
+      status: 301,
+      headers: { location: CANONICAL_ORIGIN + pathname + search, "cache-control": "public, max-age=3600" },
+    });
+  }
+
+  const kv = env.BWT_KV;
+  if (!kv) return next();
+
   const file = KV_FILES[pathname];
   if (file) return serveKvFile(request, kv, file, next);
   if (pathname === "/") return serveHome(kv, next);
