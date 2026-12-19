@@ -1,4 +1,4 @@
-const CACHE = "bwt-shell-v93";
+const CACHE = "bwt-shell-v94";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -11,7 +11,8 @@ const PRECACHE = [
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png",
   "./icons/favicon-32.png",
-  "./icons/favicon.ico"
+  "./icons/favicon.ico",
+  "./icons/favicon.svg"
 ];
 
 self.addEventListener("install", (event) => {

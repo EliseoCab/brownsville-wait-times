@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="rioBg" x1="10" y1="6" x2="118" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#081C24"/>
+      <stop offset="100%" stop-color="#11323F"/>
+    </linearGradient>
+    <linearGradient id="rioWater" x1="18" y1="84" x2="110" y2="84" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="52%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="rioArrow" x1="64" y1="24" x2="64" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FDE68A"/>
+    </linearGradient>
+    <mask id="rioBridgeCut">
+      <rect width="128" height="128" fill="white"/>
+      <path d="M64 110V46" stroke="black" stroke-width="28" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#rioBg)"/>
+  <rect x="1.5" y="1.5" width="125" height="125" rx="26.5" stroke="rgba(255,255,255,0.12)" stroke-width="3"/>
+  <path d="M20 84Q42 58 64 84T108 84" stroke="url(#rioWater)" stroke-width="16" stroke-linecap="round" mask="url(#rioBridgeCut)"/>
+  <path d="M64 104V28M42 48L64 26L86 48" stroke="url(#rioArrow)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
