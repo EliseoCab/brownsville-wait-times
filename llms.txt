@@ -11,7 +11,6 @@ The wait times on the site are CBP estimates for primary inspection, so actual d
 - [Gateway Bridge](https://brownsvillewaittimes.com/gateway/): Gateway International Bridge, called Puente Nuevo in Mexico. Wait times, hours, and nearby gas, food and hotels.
 - [Veterans Bridge](https://brownsvillewaittimes.com/veterans/): Veterans International Bridge at Los Tomates, called Puente Los Tomates in Mexico. Wait times, hours, and nearby gas, food and hotels.
 - [Los Indios Bridge](https://brownsvillewaittimes.com/los-indios/): Los Indios Free Trade Bridge, called Puente Lucio Blanco in Mexico. Wait times, hours, and nearby gas, food and hotels.
-- [All U.S. ports](https://brownsvillewaittimes.com/all-ports/): CBP wait times for other U.S. land border ports.
 - [Privacy notice](https://brownsvillewaittimes.com/privacy/): what Google Analytics, browser storage, optional location and crowd check-ins collect, and what stays on your device.
 
 ## Data source
