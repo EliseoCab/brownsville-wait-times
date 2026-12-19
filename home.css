@@ -2569,7 +2569,7 @@ html:not([lang="es"]) .nearby-chip-mx {
     padding: 0.4rem 0.45rem;
     border-radius: 12px;
   }
-  .table-wrap.table-cards .wait-table tbody tr.has-notice {
+  .table-wrap.table-cards .wait-table tbody tr.has-notice:not(.notice-row):not(.band-gap) {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
     padding-bottom: 0.2rem;
@@ -3947,8 +3947,8 @@ html[data-theme="dark"] .footer-inner {
     backdrop-filter: blur(22px) saturate(1.4);
     -webkit-backdrop-filter: blur(22px) saturate(1.4);
   }
-  html[data-theme="dark"] .table-wrap.table-cards .wait-table tbody tr.has-notice {
-    border-bottom-color: transparent;
+  html[data-theme="dark"] .table-wrap.table-cards .wait-table tbody tr.has-notice:not(.notice-row):not(.band-gap) {
+  border-bottom: none;
     box-shadow: 0 1px 0 rgba(186, 230, 253, 0.12) inset;
   }
   html[data-theme="dark"] .table-wrap.table-cards .wait-table tbody tr.notice-row {
@@ -3968,8 +3968,8 @@ html[data-theme="dark"] .footer-inner {
     backdrop-filter: blur(22px) saturate(1.7);
     -webkit-backdrop-filter: blur(22px) saturate(1.7);
   }
-  html:not([data-theme="dark"]) .table-wrap.table-cards .wait-table tbody tr.has-notice {
-    border-bottom-color: transparent;
+  html:not([data-theme="dark"]) .table-wrap.table-cards .wait-table tbody tr.has-notice:not(.notice-row):not(.band-gap) {
+  border-bottom: none;
     box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset;
   }
   html:not([data-theme="dark"]) .table-wrap.table-cards .wait-table tbody tr.notice-row {
