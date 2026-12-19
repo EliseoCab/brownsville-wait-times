@@ -1,0 +1,23 @@
+# Brownsville Bridge Wait Times
+
+> Live border wait times for the four Brownsville, Texas bridges to Matamoros, Mexico, taken from the public U.S. Customs and Border Protection (CBP) Border Wait Times feed. An independent site, not affiliated with CBP or DHS. Available in English and Spanish.
+
+The wait times on the site are CBP estimates for primary inspection, so actual delays can change quickly. The page re-checks the CBP feed about every 5 minutes, and CBP updates its estimates about once an hour. Lane stamps such as "At 9:00 am" can be for the next hour's slot.
+
+## Pages
+
+- [Brownsville bridge wait times today](https://brownsvillewaittimes.com/): shortest and longest vehicle wait across general, Ready and SENTRI lanes, plus each bridge's wait by lane type (vehicles, pedestrian, commercial), live bridge cameras, and a short FAQ.
+- [B&M Bridge](https://brownsvillewaittimes.com/bm/): B&M (Brownsville & Matamoros International Bridge), called Puente Viejo in Mexico. Wait times, hours, and nearby gas, food and hotels.
+- [Gateway Bridge](https://brownsvillewaittimes.com/gateway/): Gateway International Bridge, called Puente Nuevo in Mexico. Wait times, hours, and nearby gas, food and hotels.
+- [Veterans Bridge](https://brownsvillewaittimes.com/veterans/): Veterans International Bridge at Los Tomates, called Puente Los Tomates in Mexico. Wait times, hours, and nearby gas, food and hotels.
+- [Los Indios Bridge](https://brownsvillewaittimes.com/los-indios/): Los Indios Free Trade Bridge, called Puente Lucio Blanco in Mexico. Wait times, hours, and nearby gas, food and hotels.
+- [All U.S. ports](https://brownsvillewaittimes.com/all-ports/): CBP wait times for other U.S. land border ports.
+- [Privacy notice](https://brownsvillewaittimes.com/privacy/): what Google Analytics, browser storage, optional location and crowd check-ins collect, and what stays on your device.
+
+## Data source
+
+- [CBP Border Wait Times](https://bwt.cbp.gov): the official source of every wait time shown on this site.
+
+## Contact
+
+- info@brownsvillewaittimes.com
