@@ -30,6 +30,9 @@ class LlmsTxtTest(unittest.TestCase):
             target = ROOT / (rel + "index.html" if rel.endswith("/") or rel == "" else rel)
             self.assertTrue(target.exists(), f"{url} -> {target}")
 
+    def test_it_does_not_link_to_the_noindex_all_ports_redirect(self) -> None:
+        self.assertNotIn("all-ports", self.text)
+
     def test_all_four_bridges_with_mexican_names(self) -> None:
         for name in ("B&M", "Puente Viejo", "Gateway", "Puente Nuevo", "Veterans", "Puente Los Tomates", "Los Indios", "Puente Lucio Blanco"):
             self.assertIn(name, self.text)

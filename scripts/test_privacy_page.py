@@ -39,9 +39,9 @@ class PrivacyPageMetaTest(unittest.TestCase):
         self.assertEqual(_get(r'<meta name="description" content="([^"]*)"'),
                          _get(r'<meta property="og:description" content="([^"]*)"'))
 
-    def test_page_stays_indexed_for_now(self) -> None:
-        self.assertNotIn("noindex", PAGE.lower())
-        self.assertIn("<loc>https://brownsvillewaittimes.com/privacy/</loc>", SITEMAP)
+    def test_page_is_kept_out_of_search_results(self) -> None:
+        self.assertIn('<meta name="robots" content="noindex, follow" />', PAGE)
+        self.assertNotIn("brownsvillewaittimes.com/privacy/", SITEMAP)
         self.assertIn('<link rel="canonical" href="https://brownsvillewaittimes.com/privacy/" />', PAGE)
 
 
