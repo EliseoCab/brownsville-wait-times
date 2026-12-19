@@ -3509,6 +3509,7 @@
                 </tr>
               </thead>
               <tbody>
+                <tr class="band-gap" aria-hidden="true"><td colspan="${waitCols.length + 1}"></td></tr>
                 ${tableRows.join("")}
               </tbody>
             </table>
