@@ -4463,70 +4463,82 @@
       return "BWT Report Time: " + stamp;
     }
 
+    function shortWaitTag(wait) {
+      if (!wait) return null;
+      if (isActiveWait(wait)) return wait.minutes + "m";
+      if (wait.pending) return "Pending";
+      if (wait.closed) return "Closed";
+      return null;
+    }
+
+    function shortModeEntry(port, modeKey, extraName, extraLabel) {
+      const summary = summarizeMode(port.sections, modeKey);
+      const primary = summary && summary.primary;
+      const tag = shortWaitTag(primary);
+      if (!tag) return null;
+      const name = (port.meta && port.meta.short) || port.title || "-";
+      const notes = [];
+      const ready = (summary.extras || []).find(
+        (l) => /ready/i.test(l.name) && isActiveWait(l.wait)
+      );
+      if (ready && isActiveWait(primary) && ready.wait.minutes !== primary.minutes) {
+        notes.push("Ready " + ready.wait.minutes + "m");
+      }
+      if (extraName) {
+        const extraWait = laneWaitForShare(port, extraName);
+        if (extraWait && isActiveWait(extraWait)) {
+          notes.push(extraLabel + " " + extraWait.minutes + "m");
+        }
+      }
+      return {
+        name: name,
+        minutes: isActiveWait(primary) ? primary.minutes : Infinity,
+        text: name + " " + tag + (notes.length ? " (" + notes.join(", ") + ")" : "")
+      };
+    }
+
     function sharePayload() {
       const url = sharePageUrl();
       const subject = shareEmailSubject();
-      const lines = ["Brownsville wait times"];
-
       const asOf = document.querySelector(".asof-bar strong");
-      if (asOf && asOf.textContent) {
-        lines.push("Report time: " + asOf.textContent);
-      }
+      const rawStamp = asOf && asOf.textContent ? asOf.textContent.trim() : "";
+      const timeOnly = rawStamp && rawStamp !== "—"
+        ? (rawStamp.includes("·") ? rawStamp.split("·").pop().trim() : rawStamp)
+        : "";
 
-      const data = lastData;
-      const ports = data && data.items
-        ? data.items.slice().sort(function (a, b) {
-            const an = (a.meta && a.meta.short ? a.meta.short : a.title || "").toLowerCase();
-            const bn = (b.meta && b.meta.short ? b.meta.short : b.title || "").toLowerCase();
-            return an.localeCompare(bn);
-          })
-        : [];
+      const lines = [timeOnly ? "Brownsville border waits · " + timeOnly : "Brownsville border waits"];
+      const ports = lastData && lastData.items ? lastData.items.slice() : [];
 
       if (ports.length) {
-        lines.push("");
-        lines.push("Passenger");
-        ports.forEach(function (port, idx) {
-          if (idx > 0) lines.push("");
-          const name = (port.meta && port.meta.short) || port.title || "-";
-          // *name* renders bold in WhatsApp and many share targets
-          lines.push("*" + name + "*");
-          const veh = summarizeMode(port.sections, "passenger");
-          const ped = summarizeMode(port.sections, "pedestrian");
-          const parts = [];
-          const vehText = formatShareModeLine("Veh", veh, "passenger", port);
-          if (vehText) parts.push(vehText);
-          // Los Indios has no pedestrian lanes reported — omit Ped entirely
-          if (!isLosIndiosPort(port)) {
-            const pedText = formatShareModeLine("Ped", ped, "pedestrian", port);
-            if (pedText) parts.push(pedText);
-          }
-          if (isVeteransPort(port)) {
-            const sentriText = formatShareCell(laneWaitForShare(port, "sentri"), "SENTRI");
-            if (sentriText) parts.push("SENTRI " + sentriText);
-          }
-          lines.push(parts.length ? parts.join("\n") : "-");
-        });
+        const byFastest = (a, b) => a.minutes - b.minutes || a.name.localeCompare(b.name);
+        const veh = ports
+          .map((p) => shortModeEntry(p, "passenger", isVeteransPort(p) ? "sentri" : null, "SENTRI"))
+          .filter(Boolean)
+          .sort(byFastest);
+        const ped = ports
+          .filter((p) => !isLosIndiosPort(p))
+          .map((p) => shortModeEntry(p, "pedestrian", null, null))
+          .filter(Boolean)
+          .sort(byFastest);
+        const comm = ports
+          .filter(isCommercialFastPort)
+          .map((p) => shortModeEntry(p, "commercial", "fast", "FAST"))
+          .filter(Boolean)
+          .sort(byFastest);
 
-        const commercialPorts = ports.filter(isCommercialFastPort);
-        if (commercialPorts.length) {
+        if (veh.length && isFinite(veh[0].minutes)) {
+          const min = veh[0].minutes;
+          const winners = veh.filter((v) => v.minutes === min).map((v) => v.name).join(", ");
+          lines.push("Fastest: " + winners + " (" + min + "m)");
+        }
+
+        const groups = [];
+        if (veh.length) groups.push("🚗 " + veh.map((v) => v.text).join(" · "));
+        if (ped.length) groups.push("🚶 " + ped.map((v) => v.text).join(" · "));
+        if (comm.length) groups.push("🚛 " + comm.map((v) => v.text).join(" · "));
+        if (groups.length) {
           lines.push("");
-          lines.push("Commercial");
-          commercialPorts.forEach(function (port, idx) {
-            if (idx > 0) lines.push("");
-            const name = (port.meta && port.meta.short) || port.title || "-";
-            lines.push("*" + name + "*");
-            const comm = summarizeMode(port.sections, "commercial");
-            const parts = [];
-            const commText = formatShareModeLine("Comm", comm, "commercial", port);
-            if (commText) parts.push(commText);
-            // FAST wait time (open count already in Comm breakdown when > 0)
-            const fastWait = laneWaitForShare(port, "fast");
-            if (fastWait && isShowableWait(fastWait)) {
-              const fastText = formatShareCell(fastWait, "FAST");
-              if (fastText) parts.push("FAST " + fastText);
-            }
-            lines.push(parts.length ? parts.join("\n") : "-");
-          });
+          lines.push(...groups);
         }
       }
 
@@ -4536,7 +4548,7 @@
         subject: subject,
         text: body,
         url: url,
-        fullText: body + "\n\n" + url
+        fullText: body + "\n\nLive: " + url
       };
     }
 
