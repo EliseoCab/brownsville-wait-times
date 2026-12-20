@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static markup of the four bridge pages: wait-time titles/headings and the block the Pages Function fills."""
+"""Static markup of the four bridge pages: amenity titles/headings and the wait-time block the Pages Function fills."""
 
 from __future__ import annotations
 
@@ -23,23 +23,35 @@ def page(name: str) -> str:
 
 
 class BridgePageMarkupTest(unittest.TestCase):
-    def test_titles_headings_and_descriptions_are_about_wait_times(self) -> None:
+    def test_titles_headings_and_descriptions_are_about_nearby_amenities(self) -> None:
         for name, (short, mx) in BRIDGES.items():
             src = page(name)
+            h1_en = f"{short} Bridge ({mx}): Gas, Food, Hotels & Starbase"
+            h1_es = f"Puente {short} ({mx}): gasolina, comida, hoteles y Starbase"
             title = html.unescape(re.search(r"<title[^>]*>([^<]*)</title>", src).group(1))
-            self.assertEqual(title, f"{short} Bridge Wait Time Today ({mx}) · Brownsville", name)
-            self.assertNotIn("Nearby amenities ·", title)
-            es = html.unescape(re.search(r'data-i18n-es="([^"]*)"', src).group(1))
-            self.assertEqual(es, f"Tiempo de espera hoy en {short} ({mx}) · Brownsville", name)
+            self.assertEqual(title, f"{h1_en} · Brownsville", name)
+            # amenities.js rewrites the title from these attributes, so both must match.
+            en = html.unescape(re.search(r'<title data-i18n-en="([^"]*)"', src).group(1))
+            self.assertEqual(en, title, name)
+            es = html.unescape(re.search(r'<title [^>]*data-i18n-es="([^"]*)"', src).group(1))
+            self.assertEqual(es, f"{h1_es} · Brownsville", name)
             desc = html.unescape(re.search(r'<meta name="description" content="([^"]*)"', src).group(1))
-            self.assertTrue(desc.lower().startswith(f"{short.lower()} bridge wait time today"), name)
+            self.assertTrue(desc.startswith("Gas, food and hotels "), name)
+            for word in (f"{short} bridge", mx, "Brownsville", "Starbase", "live CBP wait times"):
+                self.assertIn(word, desc, name)
             self.assertLessEqual(len(desc), 160, name)
             self.assertEqual(desc, html.unescape(re.search(r'<meta property="og:description" content="([^"]*)"', src).group(1)))
             self.assertEqual(title, html.unescape(re.search(r'<meta property="og:title" content="([^"]*)"', src).group(1)))
             h1 = html.unescape(re.sub(r"<[^>]+>", "|", re.search(r"<h1>(.*?)</h1>", src).group(1)))
-            self.assertIn(f"{short} Bridge Wait Time Today", h1, name)
-            self.assertIn(f"Tiempo de espera hoy en {short}", h1, name)
+            self.assertEqual(h1, f"|{h1_en}||{h1_es}|", name)
+            self.assertNotRegex(src, r"(?i)wait time today|tiempo de espera hoy", name)
             self.assertIn(f'<link rel="canonical" href="https://brownsvillewaittimes.com/{name}/" />', src)
+
+    def test_every_amenity_named_in_the_title_is_on_the_page(self) -> None:
+        for name in BRIDGES:
+            src = page(name)
+            for cat in ("gas", "food", "hotels", "spacex"):
+                self.assertRegex(src, rf'<article class="poi[^"]*" data-cats="{cat}">', f"{name}: {cat}")
 
     def test_structured_data_matches_the_page(self) -> None:
         for name in BRIDGES:

@@ -17,10 +17,10 @@ const BASE = process.env.BASE_URL || "http://localhost:8080";
 const XML = fs.readFileSync(path.join(ROOT, "data", "bwt.xml"), "utf8");
 const NOW = Date.UTC(2026, 11, 6, 14, 0); // 8:00 am CST on the snapshot's day
 const PAGES = {
-  bm: ["bm", "B&M Bridge Wait Time Today", "Tiempo de espera hoy en B&M"],
-  gateway: ["gateway", "Gateway Bridge Wait Time Today", "Tiempo de espera hoy en Gateway"],
-  veterans: ["veterans", "Veterans Bridge Wait Time Today", "Tiempo de espera hoy en Veterans"],
-  "los-indios": ["los_indios", "Los Indios Bridge Wait Time Today", "Tiempo de espera hoy en Los Indios"],
+  bm: ["bm", "B&M Bridge (Puente Viejo): Gas, Food, Hotels & Starbase", "Puente B&M (Puente Viejo): gasolina, comida, hoteles y Starbase"],
+  gateway: ["gateway", "Gateway Bridge (Puente Nuevo): Gas, Food, Hotels & Starbase", "Puente Gateway (Puente Nuevo): gasolina, comida, hoteles y Starbase"],
+  veterans: ["veterans", "Veterans Bridge (Puente Los Tomates): Gas, Food, Hotels & Starbase", "Puente Veterans (Puente Los Tomates): gasolina, comida, hoteles y Starbase"],
+  "los-indios": ["los_indios", "Los Indios Bridge (Puente Lucio Blanco): Gas, Food, Hotels & Starbase", "Puente Los Indios (Puente Lucio Blanco): gasolina, comida, hoteles y Starbase"],
 };
 
 const browser = await chromium.launch();
