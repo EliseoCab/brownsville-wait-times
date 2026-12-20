@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static markup of the four bridge pages: amenity titles/headings and the wait-time block the Pages Function fills."""
+"""Static markup of the four bridge pages: amenity titles/headings, and no wait-time card."""
 
 from __future__ import annotations
 
@@ -37,8 +37,9 @@ class BridgePageMarkupTest(unittest.TestCase):
             self.assertEqual(es, f"{h1_es} · Brownsville", name)
             desc = html.unescape(re.search(r'<meta name="description" content="([^"]*)"', src).group(1))
             self.assertTrue(desc.startswith("Gas, food and hotels "), name)
-            for word in (f"{short} bridge", mx, "Brownsville", "Starbase", "live CBP wait times"):
+            for word in (f"{short} bridge", mx, "Brownsville", "Starbase"):
                 self.assertIn(word, desc, name)
+            self.assertNotIn("wait time", desc.lower(), f"{name}: the page shows no wait times, so do not promise them")
             self.assertLessEqual(len(desc), 160, name)
             self.assertEqual(desc, html.unescape(re.search(r'<meta property="og:description" content="([^"]*)"', src).group(1)))
             self.assertEqual(title, html.unescape(re.search(r'<meta property="og:title" content="([^"]*)"', src).group(1)))
@@ -62,27 +63,15 @@ class BridgePageMarkupTest(unittest.TestCase):
             self.assertEqual(ld["name"], title, name)
             self.assertEqual(ld["description"], desc, name)
 
-    def test_wait_block_sits_above_the_amenities(self) -> None:
+    def test_wait_time_card_is_gone_and_amenities_follow_the_tabs(self) -> None:
+        # Without the marker the Pages Function leaves these pages untouched, even with BRIDGE_PAGES_LIVE=1.
         for name in BRIDGES:
             src = page(name)
-            self.assertEqual(src.count("<!--bwt:bridge-->"), 1, name)
-            self.assertEqual(src.count("<!--/bwt:bridge-->"), 1, name)
-            block = src.index("<!--bwt:bridge-->")
-            heading = src.index('<h2 class="amenities-heading">')
-            grid = src.index('id="amenityGrid"')
-            self.assertLess(src.index("</nav>"), block, name)
-            self.assertLess(block, heading, name)
-            self.assertLess(heading, grid, name)
-
-    def test_static_fallback_is_honest_without_live_data(self) -> None:
-        # Served when the flag is off or KV is empty: it must not show numbers, and must point to the homepage.
-        for name in BRIDGES:
-            src = page(name)
-            m = re.search(r"<!--bwt:bridge-->(.*?)<!--/bwt:bridge-->", src, re.S)
-            block = m.group(1)
-            self.assertIn('data-state="static"', block)
-            self.assertIn('<a href="../">', block)
-            self.assertNotRegex(re.sub(r"<[^>]+>", " ", block), r"\d+ min")
+            for gone in ("bwt:bridge", "bridgeWaits", "bridge-waits", "Wait times now", "Tiempos de espera ahora"):
+                self.assertNotIn(gone, src, name)
+            self.assertRegex(src, r'</nav>\s*<h2 class="amenities-heading">', name)
+            self.assertLess(src.index('<h2 class="amenities-heading">'), src.index('id="amenityGrid"'), name)
+            self.assertIn('<a class="back" href="../">', src, f"{name}: wait times stay one tap away")
 
     def test_stylesheet_version_is_bumped_everywhere(self) -> None:
         css = (ROOT / "amenities.css").read_text(encoding="utf-8")
