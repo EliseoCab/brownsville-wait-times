@@ -1215,6 +1215,14 @@
         setLeave("—", t("statLeaveNoWait"), false);
         return;
       }
+      if (pick.national || (nearestApi && nearestApi.isFarFromBrownsville(pick))) {
+        stat.textContent = pick.wait + " min";
+        stat.className = "stat " + waitToneClass(pick.wait);
+        if (kicker) kicker.textContent = kickerText;
+        hint.textContent = pick.short + " · " + Math.round(pick.miles) + " mi";
+        syncGeoOptIn(false);
+        return;
+      }
       const now = new Date();
       now.setSeconds(0, 0);
       const total = pick.drive + pick.wait + LEAVE_BUFFER_MIN;
@@ -1226,7 +1234,6 @@
       if (kicker) kicker.textContent = kickerText;
       hint.textContent =
         pick.short +
-        (pick.national ? " · " + Math.round(pick.miles) + " mi" : "") +
         " · " +
         t("leaveAtBooth").replace("{leave}", leaveStr).replace("{booth}", boothStr);
       syncGeoOptIn(false);
