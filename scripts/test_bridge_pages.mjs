@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Tests the live wait-time block on /bm/, /gateway/, /veterans/ and /los-indios/:
+// Tests the live wait-time block for the bridge pages. The real pages no longer carry its marker (Dec 20 2026), so
+// they must be served untouched; the block itself is tested on copies with the marker put back:
 // cloudflare/shared/bake.js (buildBridgeBlock) and functions/_middleware.js (serveBridge).
 // Fake KV and static pages; the clock is stubbed. Run: node scripts/test_bridge_pages.mjs
 import assert from "node:assert/strict";
@@ -182,12 +183,16 @@ assert.equal(applyBridgeBlock("<p>no marker</p>", "X"), null);
 assert.equal(applyBridgeBlock("a<!--bwt:bridge-->old<!--/bwt:bridge-->b", "$&X"), "a<!--bwt:bridge-->$&X<!--/bwt:bridge-->b");
 
 // ---- the Pages Function ----
-const PAGES = Object.fromEntries(
+const REAL_PAGES = Object.fromEntries(
   Object.keys(BRIDGE_PAGE_IDS).map((p) => [p, fs.readFileSync(path.join(ROOT, p.slice(1), "index.html"), "utf8")]),
 );
+const FALLBACK = '<!--bwt:bridge--><section id="bridgeWaits" data-state="static"></section><!--/bwt:bridge-->';
+const PAGES = Object.fromEntries(
+  Object.entries(REAL_PAGES).map(([p, html]) => [p, html.replace("</nav>", () => `</nav>${FALLBACK}`)]),
+);
 for (const [p, html] of Object.entries(PAGES)) {
-  assert.equal(html.split("<!--bwt:bridge-->").length, 2, `${p} has one marker`);
-  assert.match(html, /<!--bwt:bridge-->[\s\S]*data-state="static"[\s\S]*<!--\/bwt:bridge-->/, `${p} static fallback`);
+  assert.ok(!REAL_PAGES[p].includes("bwt:bridge"), `${p} has no wait-time marker`);
+  assert.equal(html.split("<!--bwt:bridge-->").length, 2, `${p} test copy has one marker`);
 }
 const kvStore = (entries, { broken = false } = {}) => ({
   async get(key) {
@@ -231,6 +236,13 @@ try {
     assert.equal(res.headers.get("x-content-type-options"), "nosniff", p);
     assert.ok(body.includes(`<!--bwt:bridge-->${buildBridgeBlock(XML, id, NOW)}<!--/bwt:bridge-->`), p);
     assert.equal(strip(body), strip(PAGES[p]), `${p}: nothing outside the marker changes`);
+  }
+
+  // The real pages have no marker: flag on and fresh data still serve them untouched.
+  for (const [p, html] of Object.entries(REAL_PAGES)) {
+    const { res, body } = await call(p, { kv: KV, flag: "1", page: new Response(html, { headers }) });
+    assert.equal(body, html, `${p}: no wait-time card`);
+    assert.equal(res.headers.get("x-bwt-source"), null, p);
   }
 
   // Stale KV data: the page says unavailable.

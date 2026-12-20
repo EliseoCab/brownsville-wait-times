@@ -7,10 +7,10 @@ The wait times on the site are CBP estimates for primary inspection, so actual d
 ## Pages
 
 - [Brownsville bridge wait times today](https://brownsvillewaittimes.com/): shortest and longest vehicle wait across general, Ready and SENTRI lanes, plus each bridge's wait by lane type (vehicles, pedestrian, commercial), live bridge cameras, and a short FAQ.
-- [B&M Bridge](https://brownsvillewaittimes.com/bm/): B&M (Brownsville & Matamoros International Bridge), called Puente Viejo in Mexico. Wait times, hours, and nearby gas, food and hotels.
-- [Gateway Bridge](https://brownsvillewaittimes.com/gateway/): Gateway International Bridge, called Puente Nuevo in Mexico. Wait times, hours, and nearby gas, food and hotels.
-- [Veterans Bridge](https://brownsvillewaittimes.com/veterans/): Veterans International Bridge at Los Tomates, called Puente Los Tomates in Mexico. Wait times, hours, and nearby gas, food and hotels.
-- [Los Indios Bridge](https://brownsvillewaittimes.com/los-indios/): Los Indios Free Trade Bridge, called Puente Lucio Blanco in Mexico. Wait times, hours, and nearby gas, food and hotels.
+- [B&M Bridge](https://brownsvillewaittimes.com/bm/): B&M (Brownsville & Matamoros International Bridge), called Puente Viejo in Mexico. Nearby gas, food, hotels and SpaceX Starbase.
+- [Gateway Bridge](https://brownsvillewaittimes.com/gateway/): Gateway International Bridge, called Puente Nuevo in Mexico. Nearby gas, food, hotels and SpaceX Starbase.
+- [Veterans Bridge](https://brownsvillewaittimes.com/veterans/): Veterans International Bridge at Los Tomates, called Puente Los Tomates in Mexico. Nearby gas, food, hotels and SpaceX Starbase.
+- [Los Indios Bridge](https://brownsvillewaittimes.com/los-indios/): Los Indios Free Trade Bridge, called Puente Lucio Blanco in Mexico. Nearby gas, food, hotels and SpaceX Starbase.
 - [Privacy notice](https://brownsvillewaittimes.com/privacy/): what Google Analytics, browser storage, optional location and crowd check-ins collect, and what stays on your device.
 
 ## Data source
