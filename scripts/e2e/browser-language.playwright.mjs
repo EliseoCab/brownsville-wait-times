@@ -8,7 +8,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const BASE = process.env.BASE_URL || "http://localhost:8080";
 const H1 = {
   "/": { en: "Brownsville Bridge Wait Times Today", es: "Tiempos de espera en los puentes de Brownsville hoy" },
-  "/bm/": { en: "B&M Bridge Wait Time Today", es: "Tiempo de espera hoy en B&M" },
+  "/bm/": { en: "B&M Bridge (Puente Viejo): Gas, Food, Hotels & Starbase", es: "Puente B&M (Puente Viejo): gasolina, comida, hoteles y Starbase" },
   "/privacy/": { en: "Privacy", es: "Privacidad" },
 };
 const h1 = (page) => page.locator("h1:visible").first().innerText().then((t) => t.trim());
