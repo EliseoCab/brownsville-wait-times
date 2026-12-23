@@ -151,6 +151,10 @@ for (const [label, kv] of [
     ["https://brownsville-wait-times.pages.dev/", "https://brownsvillewaittimes.com/"],
     ["https://brownsville-wait-times.pages.dev/gateway/?x=1", "https://brownsvillewaittimes.com/gateway/?x=1"],
     ["https://brownsville-wait-times.pages.dev/data/bwt.xml", "https://brownsvillewaittimes.com/data/bwt.xml"],
+    ["https://abc123.brownsville-wait-times.pages.dev/", "https://brownsvillewaittimes.com/"],
+    ["https://4afa3834.brownsville-wait-times.pages.dev/data/bwt.xml?x=1", "https://brownsvillewaittimes.com/data/bwt.xml?x=1"],
+    ["https://main.brownsville-wait-times.pages.dev/bm/", "https://brownsvillewaittimes.com/bm/"],
+    ["https://ABC123.brownsville-wait-times.pages.dev/gateway/", "https://brownsvillewaittimes.com/gateway/"],
   ]) {
     for (const method of ["GET", "HEAD"]) {
       const { res, nextCalls } = await redirect(from, undefined, method);
@@ -174,19 +178,35 @@ for (const [label, kv] of [
     assert.notEqual(res.status, 301, `flag ${flag}`);
     assert.equal(nextCalls > 0 || res.status === 200, true);
   }
-  // The canonical host, preview deployments, look-alike hosts and non-GET requests are not redirected.
+  // The canonical host, look-alike hosts and non-GET requests are not redirected.
   for (const url of [
     "https://brownsvillewaittimes.com/",
-    "https://abc123.brownsville-wait-times.pages.dev/",
-    "https://main.brownsville-wait-times.pages.dev/bm/",
+    "https://brownsvillewaittimes.com/data/bwt.xml",
     "https://evil-www.brownsvillewaittimes.com/",
     "https://www.brownsvillewaittimes.com.example.com/",
+    "https://evilbrownsville-wait-times.pages.dev/",
+    "https://brownsville-wait-times.pages.dev.example.com/",
+    "https://abc123.other-project.pages.dev/",
   ]) {
     const { res } = await redirect(url);
     assert.notEqual(res.status, 301, url);
   }
   const post = await redirect("https://www.brownsvillewaittimes.com/", undefined, "POST");
   assert.notEqual(post.res.status, 301);
+  const postHash = await redirect("https://abc123.brownsville-wait-times.pages.dev/", undefined, "POST");
+  assert.notEqual(postHash.res.status, 301);
+  // Flag off: per-deployment pages.dev hosts are not redirected either.
+  const hashOff = await redirect("https://abc123.brownsville-wait-times.pages.dev/", undefined, "GET", "0");
+  assert.notEqual(hashOff.res.status, 301);
+}
+
+// The cron-only bwt-updater Worker has no public workers.dev route or preview URLs.
+{
+  const toml = fs.readFileSync(path.join(ROOT, "cloudflare", "updater", "wrangler.toml"), "utf8");
+  const top = toml.split(/^\[/m)[0];
+  assert.match(top, /^workers_dev\s*=\s*false\s*$/m);
+  assert.match(top, /^preview_urls\s*=\s*false\s*$/m);
+  assert.match(top, /^name\s*=\s*"bwt-updater"\s*$/m);
 }
 
 // _headers ships the security headers that static files get on the live site, and stage-site copies it.
