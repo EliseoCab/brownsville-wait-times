@@ -18,9 +18,15 @@ const KV_FILES = {
 const KV_CACHE = "public, max-age=60";
 
 // Duplicate hostnames that serve the same site; they 301 to the canonical origin.
-// Exact hosts only: preview deployments (<hash>.brownsville-wait-times.pages.dev) are not listed.
+// Includes the root pages.dev host and every per-deployment or branch alias
+// (<hash>.brownsville-wait-times.pages.dev, <branch>.brownsville-wait-times.pages.dev).
 const CANONICAL_ORIGIN = "https://brownsvillewaittimes.com";
-const DUPLICATE_HOSTS = new Set(["www.brownsvillewaittimes.com", "brownsville-wait-times.pages.dev"]);
+const PAGES_DEV_HOST = "brownsville-wait-times.pages.dev";
+const DUPLICATE_HOSTS = new Set(["www.brownsvillewaittimes.com", PAGES_DEV_HOST]);
+function isDuplicateHost(hostname) {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  return DUPLICATE_HOSTS.has(host) || host.endsWith("." + PAGES_DEV_HOST);
+}
 
 export async function onRequest(context) {
   const { request, env, next } = context;
@@ -28,7 +34,7 @@ export async function onRequest(context) {
 
   const { hostname, pathname, search } = new URL(request.url);
   // Off by default (repo rule for risky changes): set REDIRECT_DUPLICATE_HOSTS=1 in the Pages project to turn on.
-  if (env.REDIRECT_DUPLICATE_HOSTS === "1" && DUPLICATE_HOSTS.has(hostname)) {
+  if (env.REDIRECT_DUPLICATE_HOSTS === "1" && isDuplicateHost(hostname)) {
     return new Response(null, {
       status: 301,
       headers: { location: CANONICAL_ORIGIN + pathname + search, "cache-control": "public, max-age=3600" },
