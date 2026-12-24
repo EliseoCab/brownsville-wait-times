@@ -18,7 +18,7 @@
     const STR = {
       en: {
         pageTitle: "Brownsville Bridge Wait Times · Live CBP Estimates",
-        pageDesc: "Brownsville border wait times, live from CBP: B&M (Puente Viejo), Gateway (Puente Nuevo), Veterans (Los Tomates) and Los Indios (Lucio Blanco).",
+        pageDesc: "Brownsville border wait times, live from CBP: B&M (Puente Viejo), Gateway (Puente Nuevo), Veterans (Los Tomates) and Los Indios (Lucio Blanco). Fila de puentes Matamoros y fila de puentes Brownsville; tiempo de espera.",
         checkingFeed: "Checking CBP feed…",
         officialData: "Official CBP data",
         eyebrow: "U.S. – Mexico Land Border · Texas",
@@ -227,7 +227,7 @@
       },
       es: {
         pageTitle: "Tiempos de espera en puentes de Brownsville · Estimaciones CBP en vivo",
-        pageDesc: "Tiempos de espera en la frontera de Brownsville, en vivo de CBP: B&M (Puente Viejo), Gateway (Puente Nuevo), Veterans (Los Tomates) y Los Indios (Lucio Blanco).",
+        pageDesc: "Fila de puentes Matamoros y Brownsville. Tiempo de espera: B&M (Puente Viejo), Gateway (Puente Nuevo), Veterans (Los Tomates) y Los Indios (Lucio Blanco).",
         checkingFeed: "Revisando datos de CBP…",
         officialData: "Datos oficiales de CBP",
         eyebrow: "Frontera terrestre EE. UU. – México · Texas",
