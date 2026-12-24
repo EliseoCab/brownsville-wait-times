@@ -112,7 +112,8 @@ class HomepageCopyTest(unittest.TestCase):
         for attr, name in (("name", "description"), ("property", "og:description")):
             desc = self._meta(attr, name)
             self.assertTrue(desc.startswith("Brownsville border wait times"), name)
-            self.assertLessEqual(len(desc), 160, name)
+            # English snippet stays first; Spanish query terms follow, so the cap is above 160.
+            self.assertLessEqual(len(desc), 230, name)
             self.assertGreaterEqual(len(desc), 140, name)
             self.assertEqual(desc, self._i18n("en", "pageDesc"), name)
         self.assertLessEqual(len(self._i18n("es", "pageDesc")), 160)
