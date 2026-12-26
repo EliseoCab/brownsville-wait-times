@@ -56,35 +56,33 @@ def sanitize_secret(value: str | None) -> str:
     return "".join(normalized).strip()
 
 
-def main() -> int:
-    subject = (os.environ.get("ALERT_SUBJECT") or "").strip()
-    body = (os.environ.get("ALERT_BODY") or "").strip()
-    if not subject or not body:
-        print("No ALERT_SUBJECT/ALERT_BODY; skip send.")
-        return 0
+def deliver(
+    subject: str,
+    body: str,
+    visible_list: list[str],
+    bcc_list: list[str] | None = None,
+    from_addr: str | None = None,
+    reply_to: str | None = None,
+    user: str | None = None,
+    password: str | None = None,
+) -> int:
+    """Send one SMTP message. Does not apply the CBP-alert TTL.
 
-    password = sanitize_secret(os.environ.get("ALERT_SMTP_PASSWORD"))
-    user = sanitize_secret(os.environ.get("ALERT_SMTP_USER")) or DEFAULT_FROM
+    Callers that still use the original CBP/SENTRI path should keep using
+    main(), which enforces mail_expired(). The late CBP report alert uses
+    this helper with an explicit recipient list.
+    """
+    password = sanitize_secret(password if password is not None else os.environ.get("ALERT_SMTP_PASSWORD"))
+    user = sanitize_secret(user if user is not None else os.environ.get("ALERT_SMTP_USER")) or DEFAULT_FROM
     if not password:
         print("ALERT_SMTP_PASSWORD unset; skip SMTP (GitHub failure mail only).")
         return 0
 
-    today = datetime.now(CHICAGO).date()
-    if mail_expired(today):
-        print(
-            f"Alert mail expired {expires_on().isoformat()} "
-            f"({ALERT_TTL_DAYS} days after {SECRET_SET_ON.isoformat()}). "
-            "Rotate the GMAIL secret and bump SECRET_SET_ON; skip send."
-        )
-        return 1
+    from_addr = (from_addr if from_addr is not None else (os.environ.get("ALERT_FROM") or "")).strip() or DEFAULT_FROM
+    reply_to = (reply_to if reply_to is not None else (os.environ.get("ALERT_REPLY_TO") or "")).strip()
+    bcc_list = list(bcc_list or [])
 
-    from_addr = (os.environ.get("ALERT_FROM") or "").strip() or DEFAULT_FROM
-    reply_to = (os.environ.get("ALERT_REPLY_TO") or "").strip()
-
-    visible_list = recipients(os.environ.get("ALERT_TO") or DEFAULT_TO)
-    bcc_list = recipients(os.environ.get("ALERT_BCC") or DEFAULT_BCC)
-
-    all_recipients = visible_list + bcc_list
+    all_recipients = list(visible_list) + bcc_list
     if not all_recipients:
         print("No ALERT_TO or ALERT_BCC recipients; skip send.")
         return 1
@@ -111,6 +109,32 @@ def main() -> int:
         return 1
     print("Sent:", subject)
     return 0
+
+
+def main() -> int:
+    subject = (os.environ.get("ALERT_SUBJECT") or "").strip()
+    body = (os.environ.get("ALERT_BODY") or "").strip()
+    if not subject or not body:
+        print("No ALERT_SUBJECT/ALERT_BODY; skip send.")
+        return 0
+
+    password = sanitize_secret(os.environ.get("ALERT_SMTP_PASSWORD"))
+    if not password:
+        print("ALERT_SMTP_PASSWORD unset; skip SMTP (GitHub failure mail only).")
+        return 0
+
+    today = datetime.now(CHICAGO).date()
+    if mail_expired(today):
+        print(
+            f"Alert mail expired {expires_on().isoformat()} "
+            f"({ALERT_TTL_DAYS} days after {SECRET_SET_ON.isoformat()}). "
+            "Rotate the GMAIL secret and bump SECRET_SET_ON; skip send."
+        )
+        return 1
+
+    visible_list = recipients(os.environ.get("ALERT_TO") or DEFAULT_TO)
+    bcc_list = recipients(os.environ.get("ALERT_BCC") or DEFAULT_BCC)
+    return deliver(subject, body, visible_list, bcc_list=bcc_list, password=password)
 
 
 if __name__ == "__main__":
