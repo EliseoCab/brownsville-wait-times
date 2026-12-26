@@ -23,6 +23,7 @@ If KV is empty or fails, every path falls back to the static copy staged at depl
 | Shared baker | `cloudflare/shared/bake.js` (JS port of `scripts/bake_static_waits.py`) | bundled into both |
 | Static site | `_site/` from `scripts/stage-site.sh` (+ `_headers`) | same workflow |
 | Updater Worker | `cloudflare/updater/` | by hand only; see its `wrangler.toml` first |
+| Late CBP report alert | `cloudflare/late-report/` | by hand only; cron at :15, does not write site KV |
 | Live-wait proxy | `worker/` (`brownsville-bwt`) | separate, unchanged |
 
 KV keys written by the updater: `bwt.xml`, `fields` (JSON of the six baked markers),
@@ -42,6 +43,20 @@ checked against it: same baked markers, same page outside them, same headers.
 - `CLOUDFLARE_ACCOUNT_ID`: the account ID from the Cloudflare dashboard.
 
 Without them the workflow runs the tests and skips the deploy with a warning.
+
+## Late CBP report alert
+
+`cloudflare/late-report/` is a separate cron Worker (`bwt-late-report`). At
+minute 15 it `workflow_dispatch`es `.github/workflows/check-cbp-late-report.yml`.
+That Action reads CBP's raw Brownsville RSS and, when
+`LATE_REPORT_ALERT_ENABLED` is true, emails the testing recipient
+(`LATE_REPORT_ALERT_TO`, default `eliseocab@gmail.com`).
+
+This Worker does not write `bwt-data` and does not change `bwt-updater`.
+It is not deployed by CI. After merge, deploy it by hand, set
+`GITHUB_DISPATCH_TOKEN` on the Worker, keep the GitHub Gmail SMTP secrets,
+and turn the repo variable `LATE_REPORT_ALERT_ENABLED` on only when ready
+to send.
 
 ## Tests
 
