@@ -6,6 +6,7 @@ _site/
 .env
 .env.*
 .bwt-stale-alert-state.json
+.late-cbp-report-state.json
 worker/.wrangler/
 __pycache__/
 *.pyc

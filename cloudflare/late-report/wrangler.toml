@@ -1,0 +1,22 @@
+# bwt-late-report Worker: at minute 15 UTC it workflow_dispatches
+# Check CBP late report. America/Chicago is a whole-hour offset from UTC,
+# so minute 15 UTC is also minute 15 in Brownsville.
+# It does not fetch CBP itself and does not write bwt-data KV.
+#
+# NOT deployed by CI. Deploy by hand after merge, then set
+# GITHUB_DISPATCH_TOKEN. Do not deploy as part of opening this PR.
+
+name = "bwt-late-report"
+main = "src/index.js"
+compatibility_date = "2025-08-01"
+
+# Cron-only Worker: no public workers.dev route and no preview URLs.
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["15 * * * *"]
+
+[observability]
+enabled = true
+head_sampling_rate = 1

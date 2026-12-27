@@ -1,0 +1,135 @@
+name: Check CBP late report
+
+on:
+  workflow_dispatch:
+
+# Reads CBP's raw filtered Brownsville RSS (the same feed the website uses)
+# and emails only when that report is late at :15 America/Chicago.
+# Freshness is each item's "At H:MM am/pm CST" stamp, not RSS pubDate and
+# not the site KV last-fetch time.
+#
+# No schedule here. The bwt-late-report Worker kicks this workflow at
+# minute 15. GitHub cron is unused so a merge cannot start sending by itself.
+# LATE_REPORT_ALERT_ENABLED defaults off until Eliseo turns it on.
+# Recipients default to the testing address, never the CBP distribution list.
+# Fetch failures are logged and do not send a late-report email.
+# The old Check data freshness email stays paused.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cbp-late-report
+  cancel-in-progress: false
+
+jobs:
+  check-late-report:
+    name: Check CBP late report
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Restore late-report send state
+        uses: actions/cache/restore@v4
+        with:
+          path: .late-cbp-report-state.json
+          key: late-cbp-report-state-${{ github.run_id }}
+          restore-keys: |
+            late-cbp-report-state-
+
+      - name: Ensure late-report state file exists
+        run: |
+          if [ ! -f .late-cbp-report-state.json ]; then
+            printf '%s\n' '{"sent":[]}' > .late-cbp-report-state.json
+          fi
+
+      - name: Fetch CBP raw Brownsville RSS
+        id: fetch
+        env:
+          CBP_URL: "https://bwt.cbp.gov/api/bwtRss/HTML/44,43/42,45,44,43/42,45,43"
+        run: |
+          set -euo pipefail
+          if curl -fsSL --retry 2 --retry-delay 2 --max-time 30 "$CBP_URL" -o /tmp/cbp.xml \
+            && grep -q "<item>" /tmp/cbp.xml; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "CBP raw feed fetch failed; log only, no late-report email."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Evaluate CBP report freshness
+        id: check
+        if: steps.fetch.outputs.ok == 'true'
+        env:
+          LATE_REPORT_STATE_PATH: .late-cbp-report-state.json
+        run: |
+          set -euo pipefail
+          python3 scripts/late_cbp_report.py --cbp /tmp/cbp.xml --state "$LATE_REPORT_STATE_PATH"
+
+      - name: Send late CBP report email
+        id: send
+        if: steps.fetch.outputs.ok == 'true' && steps.check.outputs.alert == 'true'
+        env:
+          LATE_REPORT_ALERT_ENABLED: ${{ vars.LATE_REPORT_ALERT_ENABLED }}
+          LATE_REPORT_ALERT_TO: ${{ vars.LATE_REPORT_ALERT_TO || 'eliseocab@gmail.com' }}
+          ALERT_SMTP_USER: ${{ secrets.ALERT_SMTP_USER }}
+          ALERT_SMTP_PASSWORD: ${{ secrets.ALERT_SMTP_PASSWORD || secrets.GMAIL }}
+          ALERT_FROM: ${{ secrets.ALERT_FROM }}
+          ALERT_REPLY_TO: ${{ secrets.ALERT_REPLY_TO }}
+          ALERT_SUBJECT: ${{ steps.check.outputs.alert_subject }}
+          ALERT_BODY: ${{ steps.check.outputs.alert_body }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import sys
+          sys.path.insert(0, "scripts")
+          import late_cbp_report as late
+
+          enabled = late.alert_enabled()
+          recipients = late.alert_recipients()
+          print("Late-report recipients:", ", ".join(recipients))
+          print("Late-report enabled:", "yes" if enabled else "no")
+          if not enabled:
+              print("LATE_REPORT_ALERT_ENABLED is off; skip send.")
+              raise SystemExit(0)
+
+          subject = (os.environ.get("ALERT_SUBJECT") or "").strip()
+          body = (os.environ.get("ALERT_BODY") or "").strip()
+          rc = late.send_late_report_email(subject, body, recipients)
+          raise SystemExit(rc)
+          PY
+
+      - name: Record bridges already notified this hour
+        if: steps.send.outcome == 'success' && steps.check.outputs.alert == 'true'
+        env:
+          LATE_REPORT_ALERT_ENABLED: ${{ vars.LATE_REPORT_ALERT_ENABLED }}
+          LATE_REPORT_STATE_PATH: .late-cbp-report-state.json
+          LATE_KEYS: ${{ steps.check.outputs.late_keys }}
+          ALERT_SMTP_PASSWORD: ${{ secrets.ALERT_SMTP_PASSWORD || secrets.GMAIL }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import sys
+          sys.path.insert(0, "scripts")
+          import late_cbp_report as late
+
+          if not late.alert_enabled():
+              print("Not recording sent keys because the alert flag is off.")
+              raise SystemExit(0)
+          if not (os.environ.get("ALERT_SMTP_PASSWORD") or "").strip():
+              print("Not recording sent keys because SMTP did not send.")
+              raise SystemExit(0)
+          keys = [k.strip() for k in (os.environ.get("LATE_KEYS") or "").split(",") if k.strip()]
+          late.record_sent(os.environ["LATE_REPORT_STATE_PATH"], keys)
+          print("Recorded sent keys:", ",".join(keys))
+          PY
+
+      - name: Save late-report send state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .late-cbp-report-state.json
+          key: late-cbp-report-state-${{ github.run_id }}
