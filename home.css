@@ -253,21 +253,6 @@ html[lang="es"] .hero h1 { white-space: normal; }
 .hero-actions {
   display: none;
 }
-.hero-report {
-  display: inline-flex;
-  align-items: center;
-  margin: 0 0 0.15rem;
-  padding: 0.55rem 1rem;
-  min-height: 44px;
-  border-radius: 999px;
-  background: #38bdf8;
-  color: #041018;
-  font-size: 0.95rem;
-  font-weight: 800;
-  letter-spacing: 0;
-  text-decoration: none;
-}
-.hero-report:hover { background: #7dd3fc; color: #041018; }
 .refresh-row {
   display: flex;
   flex-wrap: wrap;
