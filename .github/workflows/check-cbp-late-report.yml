@@ -11,7 +11,8 @@ on:
 # No schedule here. The bwt-late-report Worker kicks this workflow at
 # minute 15. GitHub cron is unused so a merge cannot start sending by itself.
 # LATE_REPORT_ALERT_ENABLED defaults off until Eliseo turns it on.
-# Recipients default to the testing address, never the CBP distribution list.
+# Recipients come from LATE_REPORT_ALERT_TO (comma-separated). Blank defaults
+# to the testing Gmail address. CBP addresses in that list are kept.
 # Fetch failures are logged and do not send a late-report email.
 # The old Check data freshness email stays paused.
 

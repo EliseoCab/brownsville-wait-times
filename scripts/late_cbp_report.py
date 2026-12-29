@@ -47,10 +47,6 @@ from send_alert_email import deliver
 CBP_FEED_URL = "https://bwt.cbp.gov/api/bwtRss/HTML/44,43/42,45,44,43/42,45,43"
 POST_CLOSE_GRACE_MIN = 45
 DEFAULT_TEST_RECIPIENT = "eliseocab@gmail.com"
-BLOCKED_CBP_RECIPIENTS = {
-    "eliseo.cabrera@cbp.dhs.gov",
-    "brownsvilleopscenter@cbp.dhs.gov",
-}
 DEFAULT_STATE_PATH = ".late-cbp-report-state.json"
 
 
@@ -139,7 +135,7 @@ def alert_enabled(raw: str | None = None) -> bool:
 
 
 def alert_recipients(raw: str | None = None) -> list[str]:
-    """Testing recipient defaults to Eliseo's Gmail. CBP addresses are dropped."""
+    """Comma-separated LATE_REPORT_ALERT_TO. Defaults to Eliseo's Gmail when blank."""
     text = raw if raw is not None else os.environ.get("LATE_REPORT_ALERT_TO")
     if text is None or not str(text).strip():
         text = DEFAULT_TEST_RECIPIENT
@@ -150,7 +146,7 @@ def alert_recipients(raw: str | None = None) -> list[str]:
         if not addr:
             continue
         key = addr.lower()
-        if key in BLOCKED_CBP_RECIPIENTS or key in seen:
+        if key in seen:
             continue
         seen.add(key)
         out.append(addr)

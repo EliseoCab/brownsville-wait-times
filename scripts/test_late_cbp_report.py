@@ -267,16 +267,28 @@ class DedupAndRecipientTests(unittest.TestCase):
         )
         self.assertEqual([b.bridge_id for b in later.late], ["bm"])
 
-    def test_default_recipient_is_testing_gmail_not_cbp(self):
+    def test_default_recipient_is_testing_gmail_when_blank(self):
         self.assertEqual(late.alert_recipients(""), ["eliseocab@gmail.com"])
         with patch.dict(os.environ, {"LATE_REPORT_ALERT_TO": ""}, clear=False):
             self.assertEqual(late.alert_recipients(), ["eliseocab@gmail.com"])
-        blocked = late.alert_recipients(
+
+    def test_cbp_dhs_gov_address_is_kept_alongside_gmail(self):
+        # Regression: LATE_REPORT_ALERT_TO used to drop @cbp.dhs.gov addresses,
+        # so a CBP mailbox never received the late-report alert.
+        mixed = late.alert_recipients(
+            "eliseocab@gmail.com, eliseo.cabrera@cbp.dhs.gov"
+        )
+        self.assertEqual(
+            mixed,
+            ["eliseocab@gmail.com", "eliseo.cabrera@cbp.dhs.gov"],
+        )
+        cbp_only = late.alert_recipients(
             "eliseo.cabrera@cbp.dhs.gov,Brownsvilleopscenter@cbp.dhs.gov"
         )
-        self.assertEqual(blocked, ["eliseocab@gmail.com"])
-        mixed = late.alert_recipients("ops@example.com,eliseo.cabrera@cbp.dhs.gov")
-        self.assertEqual(mixed, ["ops@example.com"])
+        self.assertEqual(
+            cbp_only,
+            ["eliseo.cabrera@cbp.dhs.gov", "Brownsvilleopscenter@cbp.dhs.gov"],
+        )
 
     def test_feature_flag_defaults_off(self):
         self.assertFalse(late.alert_enabled(""))
