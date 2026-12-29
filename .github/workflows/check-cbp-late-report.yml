@@ -13,7 +13,6 @@ on:
 # LATE_REPORT_ALERT_ENABLED defaults off until Eliseo turns it on.
 # Recipients default to the testing address, never the CBP distribution list.
 # Fetch failures are logged and do not send a late-report email.
-# The old Check data freshness email stays paused.
 
 permissions:
   contents: read

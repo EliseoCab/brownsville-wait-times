@@ -325,11 +325,11 @@ class FetchFailureAndCliTests(unittest.TestCase):
 
 
 class WorkflowGuardTests(unittest.TestCase):
-    def test_old_freshness_email_stays_paused(self):
-        text = (ROOT / ".github/workflows/check-data-freshness.yml").read_text(encoding="utf-8")
-        self.assertIn("EMAIL ALERTS CURRENTLY PAUSED", text)
-        self.assertIn("if: 'false'", text)
-        self.assertIn("Send immediate lag alert (PAUSED)", text)
+    def test_old_alert_workflows_are_removed(self):
+        workflows = ROOT / ".github/workflows"
+        self.assertFalse((workflows / "check-data-freshness.yml").exists())
+        self.assertFalse((workflows / "test-alert-email.yml").exists())
+        self.assertFalse((workflows / "check-veterans-sentri.yml").exists())
 
     def test_late_report_workflow_has_no_schedule_and_defaults_recipient(self):
         text = (ROOT / ".github/workflows/check-cbp-late-report.yml").read_text(encoding="utf-8")

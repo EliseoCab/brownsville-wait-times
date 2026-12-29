@@ -31,7 +31,7 @@ describe("late-report cron", () => {
     assert.equal(isLateReportCron(""), false);
   });
 
-  it("dispatches the late-report workflow on main, not the paused lag alarm", () => {
+  it("dispatches the late-report workflow on main, not the old freshness workflow", () => {
     assert.equal(LATE_REPORT_WORKFLOW, "check-cbp-late-report.yml");
     assert.equal(LATE_REPORT_REF, "main");
     assert.equal(
