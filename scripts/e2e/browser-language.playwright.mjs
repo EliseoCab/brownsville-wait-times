@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser check: pages start in the browser's language unless a language was saved.
-// Not run by CI (no Playwright there). Run by hand: python3 -m http.server 8080 &  node scripts/e2e/browser-language.playwright.mjs
+// Run by CI on every pull request. Run by hand: python3 -m http.server 8080 &  node scripts/e2e/browser-language.playwright.mjs
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");

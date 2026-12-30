@@ -51,6 +51,67 @@ jobs:
           done
           npm test --prefix worker
 
+  ci-browser-tests:
+    name: ci-browser-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TZ: UTC
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.63.0-${{ runner.os }}
+
+      - name: Install Playwright
+        run: npm install --no-save --no-package-lock playwright@1.63.0
+
+      - name: Install Chromium
+        run: npx playwright install chromium
+
+      - name: Run browser tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8080 >/tmp/bwt-http-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for _ in $(seq 1 30); do
+            if curl -sf -o /dev/null http://127.0.0.1:8080/; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "Local server on port 8080 did not answer." >&2
+            cat /tmp/bwt-http-server.log >&2 || true
+            exit 1
+          fi
+          shopt -s nullglob
+          tests=(scripts/e2e/*.playwright.mjs)
+          if [ "${#tests[@]}" -eq 0 ]; then
+            echo "No scripts/e2e/*.playwright.mjs files found." >&2
+            exit 1
+          fi
+          for f in "${tests[@]}"; do
+            echo "$f"
+            node "$f"
+          done
+
   ci-secrets-scan:
     name: ci-secrets-scan
     runs-on: ubuntu-24.04

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser check for the bridge pages (desktop + 360px phone, EN + ES): amenities heading, no wait-time card.
-// Not run by CI (no Playwright there); run by hand before merging changes to these pages:
+// Run by CI on every pull request; run by hand before merging changes to these pages:
 //   python3 -m http.server 8080 &   node scripts/e2e/bridge-pages.playwright.mjs
 // BASE_URL overrides http://localhost:8080 . SHOTS=dir saves screenshots.
 import assert from "node:assert/strict";

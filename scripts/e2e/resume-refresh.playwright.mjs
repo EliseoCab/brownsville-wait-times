@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser check: coming back to the homepage fetches wait times again before the 5-minute timer ends.
-// Uses a fake clock and the same-origin mirror only. Not run by CI (no Playwright there).
+// Uses a fake clock and the same-origin mirror only. Run by CI on every pull request.
 // Run by hand: python3 -m http.server 8080 &  node scripts/e2e/resume-refresh.playwright.mjs
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
