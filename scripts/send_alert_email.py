@@ -56,6 +56,20 @@ def sanitize_secret(value: str | None) -> str:
     return "".join(normalized).strip()
 
 
+def smtp_failure_log(exc: BaseException) -> str:
+    """Log-safe SMTP failure text: class name and numeric code only.
+
+    SMTPRecipientsRefused and similar exceptions include recipient
+    addresses in their message. GitHub masks a secret only when the
+    whole value appears, so one address from a list would leak.
+    """
+    name = type(exc).__name__
+    code = getattr(exc, "smtp_code", None)
+    if type(code) is int:
+        return f"SMTP send failed: {name} {code}"
+    return f"SMTP send failed: {name}"
+
+
 def deliver(
     subject: str,
     body: str,
@@ -105,7 +119,7 @@ def deliver(
             smtp.login(user, password)
             smtp.send_message(msg, to_addrs=all_recipients)
     except Exception as exc:
-        print(f"SMTP send failed: {exc}", file=sys.stderr)
+        print(smtp_failure_log(exc), file=sys.stderr)
         return 1
     print("Sent:", subject)
     return 0

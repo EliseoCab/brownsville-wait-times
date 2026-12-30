@@ -50,8 +50,10 @@ Without them the workflow runs the tests and skips the deploy with a warning.
 minute 15 it `workflow_dispatch`es `.github/workflows/check-cbp-late-report.yml`.
 That Action reads CBP's raw Brownsville RSS and, when
 `LATE_REPORT_ALERT_ENABLED` is true, emails the addresses in
-`LATE_REPORT_ALERT_TO` (comma-separated, default `eliseocab@gmail.com`).
-CBP addresses in that list are kept.
+the repository secret `LATE_REPORT_ALERT_TO` (comma-separated).
+When that secret is blank, the alert goes to the testing Gmail address.
+CBP addresses in that list are kept. The public Actions log prints only
+the recipient count, never the addresses.
 
 The alert stays on through the 90th day after
 `LATE_REPORT_ALERT_RENEWED_ON` (`YYYY-MM-DD`, America/Chicago). If that
@@ -66,7 +68,9 @@ This Worker does not write `bwt-data` and does not change `bwt-updater`.
 It is not deployed by CI. After merge, deploy it by hand, set
 `GITHUB_DISPATCH_TOKEN` on the Worker, keep the GitHub Gmail SMTP secrets,
 and turn the repo variable `LATE_REPORT_ALERT_ENABLED` on only when ready
-to send. Set `LATE_REPORT_ALERT_RENEWED_ON` when renewing the 90-day window.
+to send. Store the recipient list in the repository secret
+`LATE_REPORT_ALERT_TO`. Set `LATE_REPORT_ALERT_RENEWED_ON` when renewing
+the 90-day window.
 
 ## Tests
 

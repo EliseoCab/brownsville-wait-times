@@ -13,6 +13,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -336,6 +337,31 @@ class FetchFailureAndCliTests(unittest.TestCase):
             smtp.assert_not_called()
             self.assertFalse(state.exists())
 
+    def test_blank_secret_sends_to_default_test_recipient(self):
+        smtp = unittest.mock.MagicMock()
+        env = {
+            "LATE_REPORT_ALERT_ENABLED": "true",
+            "LATE_REPORT_ALERT_TO": "",
+            "ALERT_SMTP_PASSWORD": "app-password",
+            "ALERT_SMTP_USER": "sender@example.com",
+            "ALERT_FROM": "sender@example.com",
+        }
+        buf = io.StringIO()
+        err = io.StringIO()
+        with (
+            patch.dict(os.environ, env, clear=False),
+            patch.object(mail.smtplib, "SMTP_SSL") as ssl,
+            patch("sys.stdout", buf),
+            patch("sys.stderr", err),
+        ):
+            ssl.return_value.__enter__.return_value = smtp
+            rc = late.send_late_report_email("BWT late report", "body")
+        self.assertEqual(rc, 0)
+        to_addrs = smtp.send_message.call_args.kwargs.get("to_addrs")
+        self.assertEqual(to_addrs, [late.DEFAULT_TEST_RECIPIENT])
+        logged = buf.getvalue() + err.getvalue()
+        self.assertNotIn("@", logged)
+
 
 class WorkflowGuardTests(unittest.TestCase):
     def test_old_alert_workflows_are_removed(self):
@@ -351,9 +377,17 @@ class WorkflowGuardTests(unittest.TestCase):
         self.assertIn(late.CBP_FEED_URL, text)
         self.assertNotIn("https://bwt.cbp.gov/xml/bwt.xml", text)
         self.assertIn("LATE_REPORT_ALERT_ENABLED", text)
-        self.assertIn("eliseocab@gmail.com", text)
+        # Blank LATE_REPORT_ALERT_TO still falls back in alert_recipients().
+        self.assertEqual(late.alert_recipients(""), [late.DEFAULT_TEST_RECIPIENT])
         self.assertNotIn("Brownsvilleopscenter@cbp.dhs.gov", text)
         self.assertNotIn("eliseo.cabrera@cbp.dhs.gov", text)
+
+    def test_late_report_workflow_reads_recipient_secret_not_variable(self):
+        text = (ROOT / ".github/workflows/check-cbp-late-report.yml").read_text(encoding="utf-8")
+        self.assertIn("LATE_REPORT_ALERT_TO: ${{ secrets.LATE_REPORT_ALERT_TO }}", text)
+        self.assertNotIn("vars.LATE_REPORT_ALERT_TO", text)
+        self.assertIn('print("Late-report recipients:", len(recipients))', text)
+        self.assertNotIn('", ".join(recipients)', text)
 
     def test_bwt_updater_schedule_file_was_not_given_a_15_minute_cron(self):
         text = (ROOT / "cloudflare/updater/wrangler.toml").read_text(encoding="utf-8")
