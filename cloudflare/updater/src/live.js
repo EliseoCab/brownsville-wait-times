@@ -51,7 +51,8 @@ export function apiItems(text) {
   const out = {};
   for (const [id, [number, name]] of Object.entries(PORTS)) {
     const port = Array.isArray(ports) && ports.find((p) => p && String(p.port_number) === number);
-    if (port) out[id] = portItem(port, name);
+    // Without the vehicle lanes the entry is incomplete; RSS is better than a bridge with no vehicle wait.
+    if (port && port.passenger_vehicle_lanes?.standard_lanes) out[id] = portItem(port, name);
   }
   if (!Object.keys(out).length) throw new Error("no Brownsville ports");
   return out;
@@ -148,7 +149,9 @@ export async function buildLive(env, rssXml, previous, now) {
       });
       if (!r.ok) throw new Error("HTTP " + r.status);
       const fresh = apiItems(await r.text());
-      api = { ...api, ...fresh };
+      for (const id of Object.keys(fresh)) {
+        if ((newest(fresh[id], id, now) ?? 0) >= (newest(api[id], id, now) ?? 0)) api[id] = fresh[id];
+      }
       const current = late.filter((id) => (newest(fresh[id], id, now) ?? 0) >= hourStart(now));
       if (current.length === late.length) await kv.put("api-hour", hour);
       log = `fetched (${current.length} of ${late.length} late bridges current)`;

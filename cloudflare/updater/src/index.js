@@ -42,6 +42,7 @@ export async function refresh(env, now = Date.now()) {
   } else log.bwt = "fetch-failed (kept previous)";
 
   // Newest report per bridge -> bwt-live.json and the baked homepage fields. If RSS failed, start from the last good one.
+  let baked = false;
   try {
     rss = rss || (await kv.get("bwt.xml"));
     if (rss) {
@@ -50,14 +51,15 @@ export async function refresh(env, now = Date.now()) {
       log.api = apiLog;
       const next = JSON.stringify(live);
       if (next !== previous) {
-        const fields = JSON.stringify(buildFields(live.rss, now));
+        // Fields first: if the second write fails, bwt-live.json still differs next run and both are written again.
+        await kv.put("fields", JSON.stringify(buildFields(live.rss, now)));
+        baked = true;
         await kv.put("bwt-live.json", next);
-        await kv.put("fields", fields);
       }
     }
   } catch (e) {
     log.api = "error " + e.message;
-    if (rss) await kv.put("fields", JSON.stringify(buildFields(rss, now)));
+    if (rss && !baked) await kv.put("fields", JSON.stringify(buildFields(rss, now)));
   }
 
   const all = await fetchValid(ALL_URL, "<port>");

@@ -149,6 +149,40 @@ for (const [label, json] of [
   assert.match(r.fields.ports, /Vehicles 10 min/);
 }
 
+// Regression: one failed write leaves the baked homepage numbers on older data until the feed changes again.
+for (const broken of ["fields", "bwt-live.json"]) {
+  const kv = kvStore();
+  const put = kv.put;
+  const feed = rss(all("1:00 pm")), json = api(all("2:00 pm"));
+  let failed = false;
+  kv.put = async (k, v) => { if (k === broken && !failed) { failed = true; throw new Error("KV down"); } return put(k, v); };
+  const first = await run({ kv, feed, json, now: at(30) });
+  assert.equal(first.log, "error KV down", broken);
+  if (broken === "bwt-live.json") assert.match(first.fields.ports, /Vehicles 25 min/, "newer numbers already saved stay");
+  const second = await run({ kv, feed, json: api(all("2:00 pm")), now: at(0, 15) });
+  assert.ok(second.live, broken + ": written on the next run");
+  assert.match(second.fields.ports, new RegExp(`Vehicles ${second.live.bridges.bm.waits.Vehicles} min`), broken + ": page and file agree");
+}
+
+// Regression: a later JSON answer with missing lanes or an older time replaces a newer JSON report already saved.
+for (const [label, change] of [
+  ["no lane groups", (p) => { delete p.passenger_vehicle_lanes; delete p.pedestrian_lanes; delete p.commercial_vehicle_lanes; }],
+  ["no vehicle lanes, newer walkers", (p) => { delete p.passenger_vehicle_lanes; }],
+  ["no times", (p) => { p.passenger_vehicle_lanes.standard_lanes = NO_LANE; p.pedestrian_lanes.standard_lanes = NO_LANE; }],
+  ["older time", (p) => { for (const g of ["passenger_vehicle_lanes", "pedestrian_lanes"]) p[g].standard_lanes.update_time = "At 1:00 pm CST"; }],
+]) {
+  const kv = kvStore();
+  const feed = rss({ ...all("1:00 pm"), bm: "12:00 pm" });
+  await run({ kv, feed, json: api(all("2:00 pm")), now: at(30) });
+  const p = port("bm", "3:00 pm", { minutes: "99" });
+  change(p);
+  const r = await run({ kv, feed, json: JSON.stringify([p, port("gateway", "3:00 pm")]), now: at(30, 15) });
+  assert.equal(r.calls, 1, label);
+  assert.equal(r.live.bridges.bm.report_time, "2026-12-10T20:00:00.000Z", label + ": keeps the 2:00 pm report");
+  assert.equal(r.live.bridges.bm.waits.Vehicles, 25, label);
+  assert.equal(r.live.bridges.gateway.report_time, "2026-12-10T21:00:00.000Z", label + ": other bridges still move on");
+}
+
 // Regression: the fallback turns on by itself when the Worker is deployed without the variable.
 {
   const kv = kvStore();
