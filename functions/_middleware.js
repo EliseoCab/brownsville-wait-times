@@ -4,7 +4,7 @@
 // deployed by hand and never committed. The bwt-updater Worker
 // (cloudflare/updater) refreshes CBP data in the BWT_KV namespace ("bwt-data");
 // this Function serves that fresh data:
-//   /data/bwt.xml, /data/bwt-all.xml, /data/last-fetch.txt -> straight from KV
+//   /data/bwt.xml, /data/bwt-live.json, /data/bwt-all.xml, /data/last-fetch.txt -> straight from KV
 //   /  -> the static index.html with the six <!--bwt:...--> markers filled
 //         from the KV "fields" JSON (same baker as scripts/bake_static_waits.py)
 // Anything else, or any KV miss/error, falls through to the static files.
@@ -12,6 +12,7 @@ import { applyFields, applyBridgeBlock, buildBridgeBlock, BRIDGE_PAGE_IDS } from
 
 const KV_FILES = {
   "/data/bwt.xml": ["bwt.xml", "application/xml; charset=utf-8"],
+  "/data/bwt-live.json": ["bwt-live.json", "application/json; charset=utf-8"],
   "/data/bwt-all.xml": ["bwt-all.xml", "application/xml; charset=utf-8"],
   "/data/last-fetch.txt": ["last-fetch", "text/plain; charset=utf-8"],
 };

@@ -201,6 +201,16 @@ function lanePhrase(label, lane) {
   if (lane.pending) return `${label} update pending`;
   return null;
 }
+// { Vehicles: 30, Ready: "closed", … } for bwt-live.json. Lanes the bridge does not have are left out.
+export function bridgeWaits(item) {
+  const waits = {};
+  for (const [section, laneRe, label] of LANE_SPECS) {
+    const lane = lanesInSection(sectionBody(item.description, section)).find((l) => laneRe.test(l.name));
+    const wait = lane && (lane.delay ?? (lane.closed ? "closed" : lane.pending ? "pending" : null));
+    if (wait != null) waits[label] = wait;
+  }
+  return waits;
+}
 // Passenger-vehicle lane kinds the shortest/longest cards compare, in tie-break order.
 const CARD_KINDS = { "passenger-general": [0, "general lanes"], "passenger-ready": [1, "Ready lanes"], "passenger-sentri": [2, "SENTRI lanes"] };
 function bridgePhrases(item) {

@@ -5,6 +5,8 @@ on:
 
 # Reads CBP's raw filtered Brownsville RSS (the same feed the website uses)
 # and emails only when that report is late at :15 America/Chicago.
+# If RSS looks late, the script checks the site's bwt-live.json and then CBP's
+# JSON API. It emails only if a bridge is late in all of them.
 # Freshness is each item's "At H:MM am/pm CST" stamp, not RSS pubDate and
 # not the site KV last-fetch time.
 #
@@ -71,7 +73,9 @@ jobs:
           LATE_REPORT_ALERT_RENEWED_ON: ${{ vars.LATE_REPORT_ALERT_RENEWED_ON }}
         run: |
           set -euo pipefail
-          python3 scripts/late_cbp_report.py --cbp /tmp/cbp.xml --state "$LATE_REPORT_STATE_PATH"
+          python3 scripts/late_cbp_report.py --cbp /tmp/cbp.xml --state "$LATE_REPORT_STATE_PATH" \
+            --live-url https://brownsvillewaittimes.com/data/bwt-live.json \
+            --api-url https://bwt.cbp.gov/api/bwtnew
 
       - name: Send late CBP report email
         id: send

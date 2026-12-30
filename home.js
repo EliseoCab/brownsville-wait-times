@@ -3,6 +3,8 @@
     const FEED_URL = "https://bwt.cbp.gov/api/bwtRss/HTML/44,43/42,45,44,43/42,45,43";
     // Same-origin mirror updated by GitHub Actions (backup if the Worker is down)
     const LOCAL_FEED_URL = "data/bwt.xml";
+    // Newest report per bridge from CBP's RSS and JSON, written by the bwt-updater Worker about every 30 minutes
+    const LIVE_JSON_URL = "data/bwt-live.json";
     /**
      * Hybrid primary: your Cloudflare Worker (see worker/README.md).
      * After `cd worker && npx wrangler deploy`, paste the workers.dev URL here.
@@ -3769,6 +3771,7 @@
             if (j && typeof j.contents === "string") text = j.contents;
           } catch (_) { /* keep raw text */ }
         }
+        if (options.unwrap === "rss") text = JSON.parse(text).rss;
         // Broken free proxies often return a marketing HTML page
         if (text && /<html[\s>]/i.test(text) && text.indexOf("<item>") === -1) {
           throw new Error("Proxy returned HTML, not RSS");
@@ -3860,13 +3863,61 @@
     }
     // bwt:race-end
 
+    // bwt:current-start
+    // Minutes since midnight and M/D/YYYY in Brownsville, the way CBP writes them.
+    function brownsvilleNow(ms) {
+      const opts = { timeZone: "America/Chicago" };
+      const d = new Date(ms);
+      return {
+        date: d.toLocaleDateString("en-US", opts),
+        minutes: asOfSortKey(d.toLocaleTimeString("en-US", { ...opts, hour: "numeric", minute: "2-digit" }))
+      };
+    }
+
+    // True when a bridge's report is for this hour. CBP can post up to an hour early ("At 9:00 am" at 8:45).
+    function isCurrentItem(block, now) {
+      const date = (block.match(/Date:\s*([\d/]+)/) || [])[1];
+      if (date !== now.date) return false;
+      const thisHour = Math.floor(now.minutes / 60);
+      return (block.match(/At\s+(?:noon|midnight|\d{1,2}:\d{2}\s*[ap]m)/gi) || []).some(function (at) {
+        const ahead = (Math.floor(asOfSortKey(at.replace(/^At\s+/i, "")) / 60) - thisHour + 24) % 24;
+        return ahead <= 1;
+      });
+    }
+
+    function feedItems(xml) {
+      return xml.match(/<item>[^]*?<\/item>/gi) || [];
+    }
+
+    function itemTitle(block) {
+      return (block.match(/<title>\s*([^<]+?)\s*<\/title>/i) || [])[1];
+    }
+
+    // The proxy's feed, except where only bwt-live.json has this hour's report for a bridge.
+    function fillLateItems(proxyXml, liveXml, now) {
+      const current = {};
+      feedItems(liveXml).forEach(function (b) { if (isCurrentItem(b, now)) current[itemTitle(b)] = b; });
+      return feedItems(proxyXml).reduce(function (xml, b) {
+        const live = current[itemTitle(b)];
+        return live && !isCurrentItem(b, now) ? xml.replace(b, function () { return live; }) : xml;
+      }, proxyXml);
+    }
+    // bwt:current-end
+
     function dataSources(opts) {
       opts = opts || {};
       // Hybrid path (most → least preferred):
-      // 1) Cloudflare Worker → live CBP XML + CORS
-      // 2) Same-origin GitHub Pages mirror (fast, may lag a few minutes)
-      // 3) GitHub raw mirror
-      const sources = [];
+      // 1) bwt-live.json (RSS plus CBP's JSON when RSS lags)
+      // 2) Cloudflare Worker → live CBP XML + CORS
+      // 3) Same-origin GitHub Pages mirror (fast, may lag a few minutes)
+      // 4) GitHub raw mirror
+      const sources = [{
+        url: new URL(LIVE_JSON_URL, location.href).href,
+        id: "liveCbp",
+        live: true,
+        unwrap: "rss",
+        timeoutMs: 3000
+      }];
 
       if (FEED_PROXY_URL && String(FEED_PROXY_URL).trim()) {
         let proxyUrl = String(FEED_PROXY_URL).replace(/\/$/, "");
@@ -3998,19 +4049,43 @@
       }
 
       const sources = dataSources({ forceFresh: manual });
-      let rest = sources;
+      let rest = sources.slice(1);
+      // bwt-live.json is up to 30 minutes old. Done if every bridge has this hour's report; otherwise let the live
+      // proxy, about 2 minutes behind CBP, bring the late bridges up to date. Meanwhile show it only on an empty
+      // page, so a refresh never swaps newer times for older ones while the proxy answers.
+      try {
+        const first = await fetchSource(sources[0]);
+        const now = brownsvilleNow(Date.now());
+        const current = feedItems(first.text).every(function (b) { return isCurrentItem(b, now); });
+        const result = current ? first : { ...first, src: { id: "cachedMirror", live: false } };
+        const showNow = current || !lastData;
+        if (showNow) applyResult(result);
+        if (!current) {
+          try {
+            const proxy = await fetchSource(rest[0]);
+            const text = fillLateItems(proxy.text, first.text, now);
+            applyResult({ src: proxy.src, text: text, data: parseRss(text) });
+          } catch (e) {
+            noteError(rest[0], e);
+            if (!showNow) applyResult(result);
+          }
+        }
+        loaded = true;
+      } catch (e) {
+        noteError(sources[0], e);
+      }
       // Nothing live on screen yet (first load, or the Worker failed last time):
       // give the Worker a short head start, then let the same-origin mirror race it
       // so a slow Worker never leaves people at the bridge without a number.
-      if (!manual && !lastIsLive && sources.length > 1 && sources[0].live && !sources[1].live) {
-        loaded = await raceLiveAndMirror(sources[0], sources[1], {
+      if (!loaded && !manual && !lastIsLive && rest.length > 1 && rest[0].live && !rest[1].live) {
+        loaded = await raceLiveAndMirror(rest[0], rest[1], {
           fetchSource: fetchSource,
           wait: function (ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); },
           headStartMs: LIVE_HEAD_START_MS,
           onResult: applyResult,
           onError: noteError
         });
-        rest = sources.slice(2);
+        rest = rest.slice(2);
       }
 
       if (!loaded) {

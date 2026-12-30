@@ -12,9 +12,13 @@ stamp. A bridge is late if it still shows the previous hour, shows
 Update Pending, or has no stamp. Closed bridges, plus a short post-close
 grace, are skipped because their last stamp stays frozen.
 
-This checker never looks at the site mirror. A lagging website is not a
-late CBP report. Fetch failures are logged by the caller and must not be
-emailed as a late report. There is no recovery notice.
+RSS is only half the answer: CBP's JSON API sometimes has the hour first.
+When RSS looks late, --live-url (the site's merged bwt-live.json) and then
+--api-url (CBP's JSON) are checked. A bridge with this hour's report in any
+of them is not late. Each is fetched at most once, and only while a bridge
+still looks late. A lagging website never makes a report late. RSS fetch
+failures are logged by the caller and must not be emailed as a late report.
+There is no recovery notice.
 
 The alert stays active through the 90th day after LATE_REPORT_ALERT_RENEWED_ON
 (America/Chicago). After that last active day, late-report email stops.
@@ -22,7 +26,7 @@ Renewal reminders go only to DEFAULT_TEST_RECIPIENT.
 
 Usage:
   python3 scripts/late_cbp_report.py --cbp /tmp/cbp.xml [--now ISO] \\
-      [--state PATH] [--record-sent]
+      [--live-url URL] [--api-url URL] [--state PATH] [--record-sent]
   python3 scripts/late_cbp_report.py --reminders [--now ISO] [--state PATH] [--send]
 """
 
@@ -32,6 +36,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -40,17 +45,21 @@ from pathlib import Path
 from bwt_rss import (
     BRIDGES,
     CHICAGO,
+    DATE_RE,
+    BridgeItem,
     HoursWindow,
     empty_item,
     hours_status,
     parse_bridge_items,
     parse_hours,
+    parse_stamps,
     read,
     write_out,
 )
 from send_alert_email import deliver
 
 CBP_FEED_URL = "https://bwt.cbp.gov/api/bwtRss/HTML/44,43/42,45,44,43/42,45,43"
+API_PORTS = {"535501": "bm", "535504": "gateway", "535502": "veterans", "535503": "los_indios"}
 POST_CLOSE_GRACE_MIN = 45
 DEFAULT_TEST_RECIPIENT = "eliseocab@gmail.com"
 DEFAULT_STATE_PATH = ".late-cbp-report-state.json"
@@ -340,12 +349,56 @@ def run_reminders(state_path: str | Path, now: datetime | None, send: bool) -> i
     return rc
 
 
+def live_bridge_items(text: str, now: datetime) -> dict[str, BridgeItem]:
+    """Bridges in the site's bwt-live.json, which carries the merged feed as RSS."""
+    return parse_bridge_items(json.loads(text)["rss"], now)
+
+
+def api_bridge_items(text: str, now: datetime) -> dict[str, BridgeItem]:
+    """Report times in CBP's JSON API, from lanes that have a wait."""
+    items: dict[str, BridgeItem] = {}
+    for port in json.loads(text):
+        bridge_id = API_PORTS.get(str(port.get("port_number")))
+        date_m = DATE_RE.search(f"Date: {port.get('date')}")
+        if not bridge_id or not date_m:
+            continue
+        month, day, year = (int(x) for x in date_m.groups())
+        times = " ".join(
+            str(lane.get("update_time"))
+            for group in port.values()
+            if isinstance(group, dict)
+            for lane in group.values()
+            if isinstance(lane, dict) and str(lane.get("delay_minutes")).isdigit()
+        )
+        items[bridge_id] = BridgeItem(
+            bridge_id=bridge_id,
+            title=str(port.get("crossing_name")),
+            hours_text=str(port.get("hours") or ""),
+            date=(year, month, day),
+            stamps=parse_stamps(times, (year, month, day), now),
+            present=True,
+        )
+    return items
+
+
+def fetch_items(url: str, parse, now: datetime) -> dict[str, BridgeItem]:
+    """One try. A source that fails adds nothing, so RSS decides."""
+    try:
+        done = subprocess.run(["curl", "-fsSL", "--max-time", "30", url], capture_output=True, check=True)
+        return parse(done.stdout.decode("utf-8"), now)
+    except Exception as exc:  # noqa: BLE001 - any bad answer means "no extra data"
+        print(f"{url} not used: {type(exc).__name__}")
+        return {}
+
+
 def evaluate_late_report(
     xml: str,
     now: datetime | None = None,
     grace_min: int = POST_CLOSE_GRACE_MIN,
     already_sent: list[str] | None = None,
+    other_items: dict[str, BridgeItem] | None = None,
 ) -> LateReport:
+    """other_items: bridges from another source, used only where they have this hour's report."""
     now = chicago_now(now)
     items = parse_bridge_items(xml or "", now)
     sent = set(already_sent or [])
@@ -353,6 +406,9 @@ def evaluate_late_report(
 
     for spec in BRIDGES:
         item = items.get(spec["id"]) or empty_item(spec)
+        other = (other_items or {}).get(spec["id"])
+        if other and not other.pending_only and stamp_is_current_hour(other.newest, now):
+            item = other
         hours_text = item.hours_text or spec["default_hours"]
         window = parse_hours(hours_text) or parse_hours(spec["default_hours"])
         if window is None:
@@ -453,6 +509,8 @@ def parse_now(raw: str) -> datetime | None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cbp", default="", help="Path to the raw CBP Brownsville RSS XML.")
+    parser.add_argument("--live-url", default="", help="The site's bwt-live.json, checked when RSS is late.")
+    parser.add_argument("--api-url", default="", help="CBP's JSON API, checked when a bridge still looks late.")
     parser.add_argument("--now", default="", help="ISO datetime override for tests.")
     parser.add_argument("--state", default=os.environ.get("LATE_REPORT_STATE_PATH") or DEFAULT_STATE_PATH)
     parser.add_argument("--grace", type=int, default=POST_CLOSE_GRACE_MIN)
@@ -496,9 +554,18 @@ def main(argv: list[str] | None = None) -> int:
         write_out(alert="false", reason="fetch-failed", alert_subject="", alert_body="", late_keys="")
         return 0
 
-    now = parse_now(args.now)
+    now = chicago_now(parse_now(args.now))
     state = load_state(args.state)
+    others: dict[str, BridgeItem] = {}
     report = evaluate_late_report(xml, now=now, grace_min=args.grace, already_sent=state.get("sent"))
+    for url, parse in ((args.live_url, live_bridge_items), (args.api_url, api_bridge_items)):
+        if not url or not report.late:
+            continue
+        found = fetch_items(url, parse, now)
+        others.update({b.bridge_id: found[b.bridge_id] for b in report.late if b.bridge_id in found})
+        report = evaluate_late_report(
+            xml, now=now, grace_min=args.grace, already_sent=state.get("sent"), other_items=others
+        )
     subject, body = format_late_report_alert(report)
     keys = pending_keys(report)
 
