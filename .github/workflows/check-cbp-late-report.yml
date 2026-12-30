@@ -14,6 +14,9 @@ on:
 # Recipients come from LATE_REPORT_ALERT_TO (comma-separated). Blank defaults
 # to the testing Gmail address. CBP addresses in that list are kept.
 # Fetch failures are logged and do not send a late-report email.
+# LATE_REPORT_ALERT_RENEWED_ON (YYYY-MM-DD) starts a 90-day active window.
+# After that last active day, late-report email stops. Renewal reminders go
+# only to the testing Gmail address, even when the CBP fetch fails.
 
 permissions:
   contents: read
@@ -63,6 +66,7 @@ jobs:
         if: steps.fetch.outputs.ok == 'true'
         env:
           LATE_REPORT_STATE_PATH: .late-cbp-report-state.json
+          LATE_REPORT_ALERT_RENEWED_ON: ${{ vars.LATE_REPORT_ALERT_RENEWED_ON }}
         run: |
           set -euo pipefail
           python3 scripts/late_cbp_report.py --cbp /tmp/cbp.xml --state "$LATE_REPORT_STATE_PATH"
@@ -73,6 +77,7 @@ jobs:
         env:
           LATE_REPORT_ALERT_ENABLED: ${{ vars.LATE_REPORT_ALERT_ENABLED }}
           LATE_REPORT_ALERT_TO: ${{ vars.LATE_REPORT_ALERT_TO || 'eliseocab@gmail.com' }}
+          LATE_REPORT_ALERT_RENEWED_ON: ${{ vars.LATE_REPORT_ALERT_RENEWED_ON }}
           ALERT_SMTP_USER: ${{ secrets.ALERT_SMTP_USER }}
           ALERT_SMTP_PASSWORD: ${{ secrets.ALERT_SMTP_PASSWORD || secrets.GMAIL }}
           ALERT_FROM: ${{ secrets.ALERT_FROM }}
@@ -91,6 +96,9 @@ jobs:
           recipients = late.alert_recipients()
           print("Late-report recipients:", ", ".join(recipients))
           print("Late-report enabled:", "yes" if enabled else "no")
+          if late.alert_expired():
+              print("Late-report alert expired; skip send.")
+              raise SystemExit(0)
           if not enabled:
               print("LATE_REPORT_ALERT_ENABLED is off; skip send.")
               raise SystemExit(0)
@@ -126,6 +134,20 @@ jobs:
           late.record_sent(os.environ["LATE_REPORT_STATE_PATH"], keys)
           print("Recorded sent keys:", ",".join(keys))
           PY
+
+      - name: Send late-report renewal reminder
+        if: always()
+        env:
+          LATE_REPORT_ALERT_ENABLED: ${{ vars.LATE_REPORT_ALERT_ENABLED }}
+          LATE_REPORT_ALERT_RENEWED_ON: ${{ vars.LATE_REPORT_ALERT_RENEWED_ON }}
+          LATE_REPORT_STATE_PATH: .late-cbp-report-state.json
+          ALERT_SMTP_USER: ${{ secrets.ALERT_SMTP_USER }}
+          ALERT_SMTP_PASSWORD: ${{ secrets.ALERT_SMTP_PASSWORD || secrets.GMAIL }}
+          ALERT_FROM: ${{ secrets.ALERT_FROM }}
+          ALERT_REPLY_TO: ${{ secrets.ALERT_REPLY_TO }}
+        run: |
+          set -euo pipefail
+          python3 scripts/late_cbp_report.py --reminders --state "$LATE_REPORT_STATE_PATH" --send
 
       - name: Save late-report send state
         if: always()

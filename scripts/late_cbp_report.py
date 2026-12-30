@@ -16,9 +16,14 @@ This checker never looks at the site mirror. A lagging website is not a
 late CBP report. Fetch failures are logged by the caller and must not be
 emailed as a late report. There is no recovery notice.
 
+The alert stays active through the 90th day after LATE_REPORT_ALERT_RENEWED_ON
+(America/Chicago). After that last active day, late-report email stops.
+Renewal reminders go only to DEFAULT_TEST_RECIPIENT.
+
 Usage:
   python3 scripts/late_cbp_report.py --cbp /tmp/cbp.xml [--now ISO] \\
       [--state PATH] [--record-sent]
+  python3 scripts/late_cbp_report.py --reminders [--now ISO] [--state PATH] [--send]
 """
 
 from __future__ import annotations
@@ -26,9 +31,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from bwt_rss import (
@@ -48,6 +54,15 @@ CBP_FEED_URL = "https://bwt.cbp.gov/api/bwtRss/HTML/44,43/42,45,44,43/42,45,43"
 POST_CLOSE_GRACE_MIN = 45
 DEFAULT_TEST_RECIPIENT = "eliseocab@gmail.com"
 DEFAULT_STATE_PATH = ".late-cbp-report-state.json"
+DEFAULT_ALERT_RENEWED_ON = date(2026, 12, 29)
+ALERT_ACTIVE_DAYS = 90
+REMINDER_14D = "14d"
+REMINDER_3D = "3d"
+REMINDER_EXPIRED = "expired"
+RENEWED_ON_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+RENEW_SETTINGS_URL = (
+    "https://github.com/EliseoCab/brownsville-wait-times/settings/variables/actions"
+)
 
 
 @dataclass
@@ -153,17 +168,37 @@ def alert_recipients(raw: str | None = None) -> list[str]:
     return out or [DEFAULT_TEST_RECIPIENT]
 
 
+def empty_reminders() -> dict:
+    return {"renewed_on": "", "sent": []}
+
+
+def empty_state() -> dict:
+    return {"sent": [], "reminders": empty_reminders()}
+
+
+def normalize_reminders(raw) -> dict:
+    if not isinstance(raw, dict):
+        return empty_reminders()
+    renewed = raw.get("renewed_on")
+    sent = raw.get("sent")
+    return {
+        "renewed_on": renewed if isinstance(renewed, str) else "",
+        "sent": [str(x) for x in sent] if isinstance(sent, list) else [],
+    }
+
+
 def load_state(path: str | Path | None) -> dict:
     if not path:
-        return {"sent": []}
+        return empty_state()
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError, OSError):
-        return {"sent": []}
+        return empty_state()
     sent = data.get("sent") if isinstance(data, dict) else None
+    reminders = normalize_reminders(data.get("reminders") if isinstance(data, dict) else None)
     if not isinstance(sent, list):
-        return {"sent": []}
-    return {"sent": [str(x) for x in sent]}
+        return {"sent": [], "reminders": reminders}
+    return {"sent": [str(x) for x in sent], "reminders": reminders}
 
 
 def save_state(path: str | Path, state: dict) -> None:
@@ -179,9 +214,130 @@ def record_sent(path: str | Path, keys: list[str]) -> dict:
             sent.append(key)
             have.add(key)
     # Keep a short history so the file cannot grow without bound.
-    state = {"sent": sent[-200:]}
+    state["sent"] = sent[-200:]
+    state["reminders"] = normalize_reminders(state.get("reminders"))
     save_state(path, state)
     return state
+
+
+def record_reminder_sent(path: str | Path, renewed_on: str, kind: str) -> dict:
+    state = load_state(path)
+    reminders = normalize_reminders(state.get("reminders"))
+    if reminders.get("renewed_on") != renewed_on:
+        reminders = {"renewed_on": renewed_on, "sent": []}
+    sent = list(reminders.get("sent") or [])
+    if kind not in sent:
+        sent.append(kind)
+    state["reminders"] = {"renewed_on": renewed_on, "sent": sent}
+    save_state(path, state)
+    return state
+
+
+def chicago_today(now: datetime | None = None) -> date:
+    return chicago_now(now).date()
+
+
+def last_active_day(renewed_on: date) -> date:
+    return renewed_on + timedelta(days=ALERT_ACTIVE_DAYS)
+
+
+def resolve_renewed_on(raw: str | None = None, now: datetime | None = None) -> date:
+    text = raw if raw is not None else os.environ.get("LATE_REPORT_ALERT_RENEWED_ON")
+    text = "" if text is None else str(text).strip()
+    today = chicago_today(now)
+    parsed: date | None = None
+    if text and RENEWED_ON_RE.match(text):
+        try:
+            parsed = date.fromisoformat(text)
+        except ValueError:
+            parsed = None
+    if parsed is None or parsed > today:
+        print(
+            "WARNING: LATE_REPORT_ALERT_RENEWED_ON is blank, malformed, or in the future; "
+            f"using default {DEFAULT_ALERT_RENEWED_ON.isoformat()}."
+        )
+        return DEFAULT_ALERT_RENEWED_ON
+    return parsed
+
+
+def alert_expired(now: datetime | None = None, renewed_raw: str | None = None) -> bool:
+    renewed = resolve_renewed_on(raw=renewed_raw, now=now)
+    return chicago_today(now) > last_active_day(renewed)
+
+
+def due_reminder_kind(today: date, last_active: date) -> str | None:
+    if today > last_active:
+        return REMINDER_EXPIRED
+    days_left = (last_active - today).days
+    if days_left <= 3:
+        return REMINDER_3D
+    if days_left <= 14:
+        return REMINDER_14D
+    return None
+
+
+def reminder_already_sent(state: dict, renewed_on: str, kind: str) -> bool:
+    reminders = normalize_reminders(state.get("reminders"))
+    if reminders.get("renewed_on") != renewed_on:
+        return False
+    return kind in (reminders.get("sent") or [])
+
+
+def format_renewal_reminder(kind: str, last_active: date, today: date) -> tuple[str, str]:
+    end = last_active.isoformat()
+    if kind == REMINDER_EXPIRED:
+        subject = f"BWT: late-report alert ended {end}"
+        lead = f"The late CBP report alert ended on {end}."
+    else:
+        subject = f"BWT: late-report alert ends {end}"
+        lead = f"The late CBP report alert ends on {end}."
+    body = (
+        f"{lead}\n"
+        "\n"
+        "To renew it for 90 more days:\n"
+        f"1. Open {RENEW_SETTINGS_URL}\n"
+        "2. If LATE_REPORT_ALERT_RENEWED_ON is listed, tap the pencil icon. "
+        "If not, tap New repository variable and use that name.\n"
+        f"3. Set the value to {today.isoformat()} and save.\n"
+        "\n"
+        "To let it end, do nothing.\n"
+    )
+    return subject, body
+
+
+def smtp_password_set() -> bool:
+    return bool((os.environ.get("ALERT_SMTP_PASSWORD") or "").strip())
+
+
+def run_reminders(state_path: str | Path, now: datetime | None, send: bool) -> int:
+    today = chicago_today(now)
+    renewed = resolve_renewed_on(now=now)
+    last_active = last_active_day(renewed)
+    kind = due_reminder_kind(today, last_active)
+    if not alert_enabled():
+        print("LATE_REPORT_ALERT_ENABLED is off; skip renewal reminder.")
+        return 0
+    if kind is None:
+        print("No late-report renewal reminder is due.")
+        return 0
+    state = load_state(state_path)
+    renewed_key = renewed.isoformat()
+    if reminder_already_sent(state, renewed_key, kind):
+        print(f"Renewal reminder {kind} already sent for {renewed_key}.")
+        return 0
+    subject, body = format_renewal_reminder(kind, last_active, today)
+    print(subject)
+    print(body)
+    if not send:
+        return 0
+    if not smtp_password_set():
+        print("ALERT_SMTP_PASSWORD unset; skip reminder SMTP.")
+        return 0
+    rc = deliver(subject, body, [DEFAULT_TEST_RECIPIENT], bcc_list=[])
+    if rc == 0:
+        record_reminder_sent(state_path, renewed_key, kind)
+        print("Recorded renewal reminder:", kind)
+    return rc
 
 
 def evaluate_late_report(
@@ -315,6 +471,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Send email when the report is late and the feature flag is on.",
     )
+    parser.add_argument(
+        "--reminders",
+        action="store_true",
+        help="Check and optionally send the 90-day renewal reminder.",
+    )
     args = parser.parse_args(argv)
 
     if args.record_sent:
@@ -325,6 +486,9 @@ def main(argv: list[str] | None = None) -> int:
         record_sent(args.state, keys)
         print("Recorded sent keys:", ",".join(keys))
         return 0
+
+    if args.reminders:
+        return run_reminders(args.state, parse_now(args.now), send=args.send)
 
     xml = read(args.cbp) if args.cbp else ""
     if not xml.strip():
@@ -345,6 +509,22 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{bridge.name}: late ({bridge.latest_label})")
         else:
             print(f"{bridge.name}: current ({bridge.latest_label})")
+
+    renewed = resolve_renewed_on(now=now)
+    last_active = last_active_day(renewed)
+    if chicago_today(now) > last_active:
+        print(
+            f"Late-report alert expired after {last_active.isoformat()}; "
+            "no late-report email."
+        )
+        write_out(
+            alert="false",
+            reason="expired",
+            alert_subject="",
+            alert_body="",
+            late_keys="",
+        )
+        return 0
 
     if not subject:
         write_out(
