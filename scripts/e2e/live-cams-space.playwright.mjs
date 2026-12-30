@@ -21,6 +21,10 @@ try {
       await page.route("**/g3.ipcamlive.com/**", async (route) => { await gate; route.fulfill({ status: 200, contentType: "image/png", body: PNG }); });
       await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => document.getElementById("liveCams")?.dataset.state === "checking");
+      // Wait until /data/bwt.xml has rendered into the summary cards. A locator wait, not
+      // waitForFunction: the homepage CSP blocks eval. Measuring #ports before this can
+      // race the feed render and look like a camera layout shift.
+      await page.locator("#statShort").filter({ hasText: /\d+\s*min/ }).waitFor();
       const measure = () => page.evaluate(() => ({
         state: document.getElementById("liveCams").dataset.state,
         section: document.getElementById("liveCams").getBoundingClientRect().height,
