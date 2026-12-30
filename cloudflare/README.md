@@ -49,8 +49,9 @@ Without them the workflow runs the tests and skips the deploy with a warning.
 `cloudflare/late-report/` is a separate cron Worker (`bwt-late-report`). At
 minute 15 it `workflow_dispatch`es `.github/workflows/check-cbp-late-report.yml`.
 That Action reads CBP's raw Brownsville RSS and, when
-`LATE_REPORT_ALERT_ENABLED` is true, emails the testing recipient
-(`LATE_REPORT_ALERT_TO`, default `eliseocab@gmail.com`).
+`LATE_REPORT_ALERT_ENABLED` is true, emails the addresses in
+`LATE_REPORT_ALERT_TO` (comma-separated, default `eliseocab@gmail.com`).
+CBP addresses in that list are kept.
 
 This Worker does not write `bwt-data` and does not change `bwt-updater`.
 It is not deployed by CI. After merge, deploy it by hand, set
