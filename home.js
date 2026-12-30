@@ -22,7 +22,7 @@
         checkingFeed: "Checking CBP feed…",
         officialData: "Official CBP data",
         eyebrow: "U.S. – Mexico Land Border · Texas",
-        heroTitle: "Brownsville Bridge Wait Times Today",
+        heroTitle: "BROKEN HEADING FOR CI PROOF",
         heroLead: "Live wait times for the four Brownsville–Matamoros border bridges: B&M (Puente Viejo), Gateway (Puente Nuevo), Veterans (Puente Los Tomates) and Los Indios (Puente Lucio Blanco).",
         lastChecked: "Last checked",
         nextAutoRefresh: "Next auto-refresh",
