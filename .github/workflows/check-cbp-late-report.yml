@@ -11,8 +11,10 @@ on:
 # No schedule here. The bwt-late-report Worker kicks this workflow at
 # minute 15. GitHub cron is unused so a merge cannot start sending by itself.
 # LATE_REPORT_ALERT_ENABLED defaults off until Eliseo turns it on.
-# Recipients come from LATE_REPORT_ALERT_TO (comma-separated). Blank defaults
-# to the testing Gmail address. CBP addresses in that list are kept.
+# Recipients come from the LATE_REPORT_ALERT_TO repository secret
+# (comma-separated). Blank defaults to the testing Gmail address.
+# CBP addresses in that list are kept. Do not print those addresses:
+# GitHub masks a secret only when its whole value appears in the log.
 # Fetch failures are logged and do not send a late-report email.
 # LATE_REPORT_ALERT_RENEWED_ON (YYYY-MM-DD) starts a 90-day active window.
 # After that last active day, late-report email stops. Renewal reminders go
@@ -76,7 +78,7 @@ jobs:
         if: steps.fetch.outputs.ok == 'true' && steps.check.outputs.alert == 'true'
         env:
           LATE_REPORT_ALERT_ENABLED: ${{ vars.LATE_REPORT_ALERT_ENABLED }}
-          LATE_REPORT_ALERT_TO: ${{ vars.LATE_REPORT_ALERT_TO || 'eliseocab@gmail.com' }}
+          LATE_REPORT_ALERT_TO: ${{ secrets.LATE_REPORT_ALERT_TO }}
           LATE_REPORT_ALERT_RENEWED_ON: ${{ vars.LATE_REPORT_ALERT_RENEWED_ON }}
           ALERT_SMTP_USER: ${{ secrets.ALERT_SMTP_USER }}
           ALERT_SMTP_PASSWORD: ${{ secrets.ALERT_SMTP_PASSWORD || secrets.GMAIL }}
@@ -94,7 +96,7 @@ jobs:
 
           enabled = late.alert_enabled()
           recipients = late.alert_recipients()
-          print("Late-report recipients:", ", ".join(recipients))
+          print("Late-report recipients:", len(recipients))
           print("Late-report enabled:", "yes" if enabled else "no")
           if late.alert_expired():
               print("Late-report alert expired; skip send.")
