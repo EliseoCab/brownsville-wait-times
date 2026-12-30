@@ -53,11 +53,20 @@ That Action reads CBP's raw Brownsville RSS and, when
 `LATE_REPORT_ALERT_TO` (comma-separated, default `eliseocab@gmail.com`).
 CBP addresses in that list are kept.
 
+The alert stays on through the 90th day after
+`LATE_REPORT_ALERT_RENEWED_ON` (`YYYY-MM-DD`, America/Chicago). If that
+variable is blank, malformed, or in the future, the Action uses
+`2026-12-29`, so the last active day is `2027-03-29`. After the last
+active day, no late-report email is sent. Renewal reminders go only to
+`eliseocab@gmail.com` 14 days before the end, 3 days before, and once
+after it has ended. To keep the alert on, set
+`LATE_REPORT_ALERT_RENEWED_ON` to today's date.
+
 This Worker does not write `bwt-data` and does not change `bwt-updater`.
 It is not deployed by CI. After merge, deploy it by hand, set
 `GITHUB_DISPATCH_TOKEN` on the Worker, keep the GitHub Gmail SMTP secrets,
 and turn the repo variable `LATE_REPORT_ALERT_ENABLED` on only when ready
-to send.
+to send. Set `LATE_REPORT_ALERT_RENEWED_ON` when renewing the 90-day window.
 
 ## Tests
 
