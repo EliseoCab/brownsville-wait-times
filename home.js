@@ -575,6 +575,7 @@
     let countdownTimer = null;
     let nextRefreshAt = null;
     let isLoading = false;
+    let lastLoadStartedAt = null;
     let deferredInstallPrompt = null;
 
     function isActiveWait(w) {
@@ -652,10 +653,54 @@
       updateCountdown();
     }
 
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && nextRefreshAt && Date.now() >= nextRefreshAt) {
-        loadData(true);
+    // bwt:resume-start
+    // Refresh wait times when the page is shown again (tab, bfcache, iOS Home Screen).
+    // Skip a second fetch if a load is in flight or one started within the throttle.
+    const RESUME_THROTTLE_MS = 30 * 1000;
+
+    function createResumeRefresh(deps) {
+      function refreshOnResume() {
+        if (!deps.isVisible()) return false;
+        if (deps.isLoading()) return false;
+        var lastStarted = deps.getLastLoadStartedAt();
+        if (lastStarted != null && (deps.now() - lastStarted) < RESUME_THROTTLE_MS) {
+          return false;
+        }
+        deps.loadData(true);
+        return true;
       }
+
+      function onVisibilityChange() {
+        if (deps.isVisible()) refreshOnResume();
+      }
+
+      function onPageShow(event) {
+        if (event && event.persisted) refreshOnResume();
+      }
+
+      return {
+        refreshOnResume: refreshOnResume,
+        onVisibilityChange: onVisibilityChange,
+        onPageShow: onPageShow
+      };
+    }
+    // bwt:resume-end
+
+    const resumeRefresh = createResumeRefresh({
+      now: function () { return Date.now(); },
+      isVisible: function () { return document.visibilityState === "visible"; },
+      isLoading: function () { return isLoading; },
+      getLastLoadStartedAt: function () { return lastLoadStartedAt; },
+      loadData: function (fromAuto) { loadData(fromAuto); }
+    });
+
+    document.addEventListener("visibilitychange", function () {
+      resumeRefresh.onVisibilityChange();
+      if (document.visibilityState === "visible") updateCountdown();
+    });
+    window.addEventListener("pageshow", function (event) {
+      resumeRefresh.onPageShow(event);
+      if (event && event.persisted) updateCountdown();
     });
 
     function decodeHtml(html) {
@@ -3920,6 +3965,7 @@
     async function loadData(fromAuto, isUserClick) {
       if (isLoading) return;
       isLoading = true;
+      lastLoadStartedAt = Date.now();
       const alert = document.getElementById("alertBox");
       // Cool feedback only when the user taps Refresh (not initial load / auto-refresh)
       const manual = !!isUserClick;
