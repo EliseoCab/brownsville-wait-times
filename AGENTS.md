@@ -21,4 +21,4 @@ Every change from Grok, Antigravity, Claude or anyone else goes through these se
 6. **Approve and merge in a quiet time, or send it back with exact fixes.** Say which file, which line and what to change.
 7. **Check the live site after deploy.** Log any server change.
 
-> Note (30 Dec 2026): CI runs every `scripts/e2e/*.playwright.mjs` file on each pull request in the `ci-browser-tests` job. A routine change that is visible on the page is caught by those tests.
+> Note (30 Dec 2026): CI runs every `scripts/e2e/*.playwright.mjs` file on each pull request in the `ci-browser-tests` job. These tests cover only what they check. A visible change they do not cover still needs its own browser test before merging.

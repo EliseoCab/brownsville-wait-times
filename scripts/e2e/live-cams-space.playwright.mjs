@@ -21,6 +21,8 @@ try {
       await page.route("**/g3.ipcamlive.com/**", async (route) => { await gate; route.fulfill({ status: 200, contentType: "image/png", body: PNG }); });
       await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => document.getElementById("liveCams")?.dataset.state === "checking");
+      // The status line above can wrap when wait times load, so let them load before measuring.
+      await page.locator("#refreshBtn:not([disabled])").waitFor({ timeout: 15000 });
       const measure = () => page.evaluate(() => ({
         state: document.getElementById("liveCams").dataset.state,
         section: document.getElementById("liveCams").getBoundingClientRect().height,
