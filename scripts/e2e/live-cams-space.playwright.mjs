@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser check that the camera section holds its space while cameras are checked (cameras answer: online).
-// Not run by CI (no Playwright there). Run by hand: python3 -m http.server 8080 &  node scripts/e2e/live-cams-space.playwright.mjs
+// Run by CI on every pull request. Run by hand: python3 -m http.server 8080 &  node scripts/e2e/live-cams-space.playwright.mjs
 // The camera host is stubbed with a tiny image that is released on demand. BASE_URL overrides http://localhost:8080 .
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -21,6 +21,10 @@ try {
       await page.route("**/g3.ipcamlive.com/**", async (route) => { await gate; route.fulfill({ status: 200, contentType: "image/png", body: PNG }); });
       await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => document.getElementById("liveCams")?.dataset.state === "checking");
+      // Wait until /data/bwt.xml has rendered into the summary cards. A locator wait, not
+      // waitForFunction: the homepage CSP blocks eval. Measuring #ports before this can
+      // race the feed render and look like a camera layout shift.
+      await page.locator("#statShort").filter({ hasText: /\d+\s*min/ }).waitFor();
       const measure = () => page.evaluate(() => ({
         state: document.getElementById("liveCams").dataset.state,
         section: document.getElementById("liveCams").getBoundingClientRect().height,

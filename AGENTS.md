@@ -21,4 +21,4 @@ Every change from Grok, Antigravity, Claude or anyone else goes through these se
 6. **Approve and merge in a quiet time, or send it back with exact fixes.** Say which file, which line and what to change.
 7. **Check the live site after deploy.** Log any server change.
 
-> Note (14 Dec 2026): this repo's CI does not run Playwright yet. Until it does, a routine change that is visible on the page has no Playwright test to catch it, so the last rule in step 4 applies: add one before merging.
+> Note (30 Dec 2026): CI runs every `scripts/e2e/*.playwright.mjs` file on each pull request in the `ci-browser-tests` job. A change that is visible on the page still needs a Playwright test so that job can catch it.

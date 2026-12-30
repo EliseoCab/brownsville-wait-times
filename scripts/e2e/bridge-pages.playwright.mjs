@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser check for the bridge pages (desktop + 360px phone, EN + ES): amenities heading, no wait-time card.
-// Not run by CI (no Playwright there); run by hand before merging changes to these pages:
+// Run by CI on every pull request; run by hand before merging changes to these pages:
 //   python3 -m http.server 8080 &   node scripts/e2e/bridge-pages.playwright.mjs
 // BASE_URL overrides http://localhost:8080 . SHOTS=dir saves screenshots.
 import assert from "node:assert/strict";
@@ -24,6 +24,10 @@ try {
       const ctx = await browser.newContext({ viewport, serviceWorkers: "block" });
       const page = await ctx.newPage();
       await page.goto(`${BASE}/${dir}/`, { waitUntil: "domcontentloaded" });
+      // Wait for DM Sans before measuring. page.evaluate is CSP-safe here;
+      // waitForFunction uses eval, which this CSP blocks. A font swap between
+      // the tabs and heading boxes can make a correct layout look overlapped.
+      await page.evaluate(() => document.fonts.ready);
       const tag = `${label} ${dir}`;
 
       assert.equal((await page.locator("h1").innerText()).trim(), h1En, `${tag} h1`);

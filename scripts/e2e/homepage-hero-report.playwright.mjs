@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser check: the homepage hero has no Report Wait Times button; the Crossing times toolbar still does.
-// Regression for the hero pill (id reportWaitLink). Not run by CI (no Playwright there).
+// Regression for the hero pill (id reportWaitLink). Run by CI on every pull request.
 // Run by hand: python3 -m http.server 8080 &  node scripts/e2e/homepage-hero-report.playwright.mjs
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
