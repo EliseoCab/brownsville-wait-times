@@ -1,11 +1,11 @@
-const CACHE = "bwt-shell-v101";
+const CACHE = "bwt-shell-v102";
 const PRECACHE = [
   "./",
   "./index.html",
   "./home.css?v=8",
   "./geo-opt-in.js?v=1",
   "./nearest-port.js?v=1",
-  "./home.js?v=9",
+  "./home.js?v=10",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -33,6 +33,8 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  // Wait-time feeds stay network-only while online so a resume refresh is not
+  // served a cached copy. Cross-origin CBP/Worker fetches are not intercepted.
   if (
     url.pathname.endsWith("/data/bwt.xml") ||
     url.pathname.endsWith("/data/bwt-all.xml") ||
