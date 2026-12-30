@@ -8,11 +8,12 @@ here depends on the wall clock or the network.
 from __future__ import annotations
 
 import io
+import json
 import os
 import sys
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -364,6 +365,379 @@ class WorkflowGuardTests(unittest.TestCase):
         kick = (ROOT / "worker/src/lag-kick.js").read_text(encoding="utf-8")
         self.assertIn("check-data-freshness.yml", kick)
         self.assertNotIn("check-cbp-late-report.yml", kick)
+
+    def test_late_report_workflow_runs_reminders_even_when_fetch_fails(self):
+        text = (ROOT / ".github/workflows/check-cbp-late-report.yml").read_text(encoding="utf-8")
+        self.assertIn("LATE_REPORT_ALERT_RENEWED_ON", text)
+        self.assertIn("--reminders", text)
+        reminder_block = text.split("Send late-report renewal reminder", 1)[1]
+        reminder_block = reminder_block.split("Save late-report send state", 1)[0]
+        self.assertNotIn("steps.fetch.outputs.ok", reminder_block)
+        self.assertIn("LATE_REPORT_ALERT_ENABLED", reminder_block)
+        self.assertNotIn("LATE_REPORT_ALERT_TO", reminder_block)
+
+
+# Default renewed-on 2026-12-29; last active day is 2027-03-29.
+# 14-day reminder: 2027-03-15. 3-day reminder: 2027-03-26. Expired: 2027-03-30.
+RENEWED_ON = "2026-12-29"
+DAY_90_LATE = chicago(2027, 3, 29, 23, 59)
+DAY_91_MIDNIGHT = chicago(2027, 3, 30, 0, 0)
+DAY_91_CHECK = chicago(2027, 3, 30, 0, 15)
+UTC_STILL_DAY_90 = datetime(2027, 3, 30, 4, 59, tzinfo=timezone.utc)
+UTC_DAY_91 = datetime(2027, 3, 30, 5, 0, tzinfo=timezone.utc)
+REMIND_14 = chicago(2027, 3, 15, 10, 15)
+REMIND_14_NEXT = chicago(2027, 3, 16, 10, 15)
+REMIND_3 = chicago(2027, 3, 26, 10, 15)
+BEFORE_REMINDERS = chicago(2027, 3, 14, 10, 15)
+
+
+def late_feed_for(now):
+    local = now.astimezone(CHICAGO) if now.tzinfo else now.replace(tzinfo=CHICAGO)
+    stamp_hour = (local.hour - 1) % 24
+    ampm = "am" if stamp_hour < 12 else "pm"
+    hour12 = stamp_hour % 12 or 12
+    body = f"General Lanes: At {hour12}:00 {ampm} CST 10 min delay 1 lane(s) open"
+    date = f"{local.month}/{local.day}/{local.year}"
+    return four_bridges(bm=body, gw=body, va=body, li=body, date=date)
+
+
+def reminder_env(**extra):
+    env = {
+        "LATE_REPORT_ALERT_ENABLED": "true",
+        "LATE_REPORT_ALERT_RENEWED_ON": RENEWED_ON,
+        "LATE_REPORT_ALERT_TO": "ops@example.com,eliseo.cabrera@cbp.dhs.gov",
+        "ALERT_SMTP_PASSWORD": "app-password",
+        "ALERT_SMTP_USER": "eliseocab@gmail.com",
+    }
+    env.update(extra)
+    return env
+
+
+class AlertExpiryTests(unittest.TestCase):
+    def test_default_renewed_on_makes_last_active_day_2027_03_29(self):
+        self.assertEqual(late.DEFAULT_ALERT_RENEWED_ON.isoformat(), "2026-12-29")
+        self.assertEqual(late.last_active_day(late.DEFAULT_ALERT_RENEWED_ON).isoformat(), "2027-03-29")
+
+    def test_active_on_day_90_around_chicago_midnight(self):
+        with patch.dict(os.environ, reminder_env(), clear=False):
+            self.assertFalse(late.alert_expired(DAY_90_LATE))
+            self.assertFalse(late.alert_expired(UTC_STILL_DAY_90))
+            self.assertEqual(late.chicago_today(UTC_STILL_DAY_90).isoformat(), "2027-03-29")
+
+    def test_expired_on_day_91_around_chicago_midnight(self):
+        with patch.dict(os.environ, reminder_env(), clear=False):
+            self.assertTrue(late.alert_expired(DAY_91_MIDNIGHT))
+            self.assertTrue(late.alert_expired(DAY_91_CHECK))
+            self.assertTrue(late.alert_expired(UTC_DAY_91))
+            self.assertEqual(late.chicago_today(UTC_DAY_91).isoformat(), "2027-03-30")
+
+    def test_blank_malformed_and_future_dates_use_the_default(self):
+        today = chicago(2026, 12, 30, 12, 0)
+        for raw in ("", "   ", "12/29/2026", "2026-13-01", "2026-02-30", "not-a-date", "2026-12-31"):
+            buf = io.StringIO()
+            with patch.dict(os.environ, {"LATE_REPORT_ALERT_RENEWED_ON": raw}, clear=False), patch(
+                "sys.stdout", buf
+            ):
+                renewed = late.resolve_renewed_on(now=today)
+            self.assertEqual(renewed, late.DEFAULT_ALERT_RENEWED_ON, raw)
+            self.assertIn("WARNING", buf.getvalue())
+            self.assertIn("2026-12-29", buf.getvalue())
+
+    def test_late_report_alert_still_builds_on_day_90(self):
+        xml = late_feed_for(DAY_90_LATE)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cbp.xml"
+            path.write_text(xml, encoding="utf-8")
+            buf = io.StringIO()
+            with patch.dict(os.environ, reminder_env(), clear=False), patch("sys.stdout", buf):
+                rc = late.main(
+                    [
+                        "--cbp",
+                        str(path),
+                        "--now",
+                        DAY_90_LATE.isoformat(),
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            self.assertIn("BWT: CBP wait-time report not updated", buf.getvalue())
+            self.assertNotIn("expired", buf.getvalue().lower())
+
+    def test_no_late_report_email_after_expiration(self):
+        xml = late_feed_for(DAY_91_CHECK)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cbp.xml"
+            path.write_text(xml, encoding="utf-8")
+            state = Path(tmp) / "state.json"
+            buf = io.StringIO()
+            with (
+                patch.dict(os.environ, reminder_env(), clear=False),
+                patch.object(late, "deliver", return_value=0) as deliver,
+                patch("sys.stdout", buf),
+            ):
+                rc = late.main(
+                    [
+                        "--cbp",
+                        str(path),
+                        "--now",
+                        DAY_91_CHECK.isoformat(),
+                        "--state",
+                        str(state),
+                        "--send",
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            out = buf.getvalue()
+            self.assertIn("expired", out.lower())
+            subjects = [call.args[0] for call in deliver.call_args_list]
+            self.assertFalse(any("wait-time report not updated" in subject for subject in subjects))
+
+
+class ReminderEmailTests(unittest.TestCase):
+    def _run_reminders(self, now, state, env=None, deliver_rc=0):
+        buf = io.StringIO()
+        with (
+            patch.dict(os.environ, env or reminder_env(), clear=False),
+            patch.object(late, "deliver", return_value=deliver_rc) as deliver,
+            patch("sys.stdout", buf),
+        ):
+            rc = late.main(
+                [
+                    "--reminders",
+                    "--now",
+                    now.isoformat(),
+                    "--state",
+                    str(state),
+                    "--send",
+                ]
+            )
+        return rc, deliver, buf.getvalue()
+
+    def test_each_reminder_sends_once_per_renewal_period(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            rc, deliver, _out = self._run_reminders(REMIND_14, state)
+            self.assertEqual(rc, 0)
+            self.assertEqual(deliver.call_count, 1)
+            self.assertEqual(deliver.call_args.args[0], "BWT: late-report alert ends 2027-03-29")
+            self.assertEqual(deliver.call_args.args[2], [late.DEFAULT_TEST_RECIPIENT])
+
+            rc, deliver, _out = self._run_reminders(REMIND_14_NEXT, state)
+            self.assertEqual(rc, 0)
+            deliver.assert_not_called()
+
+            rc, deliver, _out = self._run_reminders(REMIND_3, state)
+            self.assertEqual(rc, 0)
+            self.assertEqual(deliver.call_count, 1)
+            self.assertEqual(deliver.call_args.args[0], "BWT: late-report alert ends 2027-03-29")
+
+            rc, deliver, _out = self._run_reminders(chicago(2027, 3, 27, 10, 15), state)
+            self.assertEqual(rc, 0)
+            deliver.assert_not_called()
+
+            rc, deliver, out = self._run_reminders(DAY_91_CHECK, state)
+            self.assertEqual(rc, 0)
+            self.assertEqual(deliver.call_count, 1)
+            self.assertEqual(deliver.call_args.args[0], "BWT: late-report alert ended 2027-03-29")
+            body = deliver.call_args.args[1]
+            self.assertIn("2027-03-29", body)
+            self.assertIn("https://github.com/EliseoCab/brownsville-wait-times/settings/variables/actions", body)
+            self.assertIn("LATE_REPORT_ALERT_RENEWED_ON", body)
+            self.assertIn("2027-03-30", body)
+            self.assertIn("do nothing", body.lower())
+
+            rc, deliver, _out = self._run_reminders(chicago(2027, 3, 31, 10, 15), state)
+            self.assertEqual(rc, 0)
+            deliver.assert_not_called()
+
+    def test_missed_run_sends_only_the_latest_due_reminder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            rc, deliver, _out = self._run_reminders(REMIND_3, state)
+            self.assertEqual(rc, 0)
+            self.assertEqual(deliver.call_count, 1)
+            self.assertEqual(deliver.call_args.args[0], "BWT: late-report alert ends 2027-03-29")
+            recorded = json.loads(state.read_text(encoding="utf-8"))
+            self.assertEqual(recorded["reminders"]["sent"], ["3d"])
+            self.assertNotIn("14d", recorded["reminders"]["sent"])
+
+            rc, deliver, _out = self._run_reminders(DAY_91_CHECK, state)
+            self.assertEqual(rc, 0)
+            self.assertEqual(deliver.call_count, 1)
+            self.assertEqual(deliver.call_args.args[0], "BWT: late-report alert ended 2027-03-29")
+            recorded = json.loads(state.read_text(encoding="utf-8"))
+            self.assertIn("expired", recorded["reminders"]["sent"])
+            self.assertNotIn("14d", recorded["reminders"]["sent"])
+
+    def test_renewing_resets_reminders_for_the_new_period(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            rc, deliver, _out = self._run_reminders(REMIND_14, state)
+            self.assertEqual(deliver.call_count, 1)
+
+            renewed_env = reminder_env(LATE_REPORT_ALERT_RENEWED_ON="2027-03-15")
+            # New last active day is 2027-06-13; 14 days before is 2027-05-30.
+            rc, deliver, _out = self._run_reminders(
+                chicago(2027, 5, 30, 10, 15), state, env=renewed_env
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(deliver.call_count, 1)
+            self.assertEqual(deliver.call_args.args[0], "BWT: late-report alert ends 2027-06-13")
+            recorded = json.loads(state.read_text(encoding="utf-8"))
+            self.assertEqual(recorded["reminders"]["renewed_on"], "2027-03-15")
+            self.assertEqual(recorded["reminders"]["sent"], ["14d"])
+
+    def test_failed_send_or_missing_password_is_not_recorded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            rc, deliver, _out = self._run_reminders(REMIND_14, state, deliver_rc=1)
+            self.assertEqual(rc, 1)
+            self.assertEqual(deliver.call_count, 1)
+            self.assertFalse(state.exists() and "14d" in state.read_text(encoding="utf-8"))
+
+            missing = reminder_env(ALERT_SMTP_PASSWORD="")
+            rc, deliver, _out = self._run_reminders(REMIND_14, state, env=missing)
+            self.assertEqual(rc, 0)
+            deliver.assert_not_called()
+            if state.exists():
+                self.assertNotIn("14d", state.read_text(encoding="utf-8"))
+
+            rc, deliver, _out = self._run_reminders(REMIND_14, state)
+            self.assertEqual(rc, 0)
+            self.assertEqual(deliver.call_count, 1)
+            recorded = json.loads(state.read_text(encoding="utf-8"))
+            self.assertEqual(recorded["reminders"]["sent"], ["14d"])
+
+    def test_reminders_go_only_to_default_test_recipient(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            rc, deliver, _out = self._run_reminders(REMIND_14, state)
+            self.assertEqual(rc, 0)
+            recipients = deliver.call_args.args[2]
+            self.assertEqual(recipients, ["eliseocab@gmail.com"])
+            self.assertNotIn("ops@example.com", recipients)
+            self.assertNotIn("eliseo.cabrera@cbp.dhs.gov", recipients)
+            kwargs = deliver.call_args.kwargs
+            self.assertEqual(kwargs.get("bcc_list", []), [])
+
+    def test_reminders_still_run_when_cbp_fetch_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = str(Path(tmp) / "missing.xml")
+            state = Path(tmp) / "state.json"
+            buf = io.StringIO()
+            with (
+                patch.dict(os.environ, reminder_env(), clear=False),
+                patch.object(late, "deliver", return_value=0) as deliver,
+                patch("sys.stdout", buf),
+            ):
+                fetch_rc = late.main(
+                    ["--cbp", missing, "--now", REMIND_14.isoformat(), "--state", str(state)]
+                )
+                reminder_rc = late.main(
+                    [
+                        "--reminders",
+                        "--now",
+                        REMIND_14.isoformat(),
+                        "--state",
+                        str(state),
+                        "--send",
+                    ]
+                )
+            self.assertEqual(fetch_rc, 0)
+            self.assertEqual(reminder_rc, 0)
+            self.assertIn("no late-report email", buf.getvalue())
+            self.assertEqual(deliver.call_count, 1)
+            self.assertEqual(deliver.call_args.args[2], [late.DEFAULT_TEST_RECIPIENT])
+
+    def test_reminders_run_when_no_report_is_late(self):
+        xml = four_bridges()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cbp.xml"
+            path.write_text(xml, encoding="utf-8")
+            state = Path(tmp) / "state.json"
+            buf = io.StringIO()
+            with (
+                patch.dict(os.environ, reminder_env(), clear=False),
+                patch.object(late, "deliver", return_value=0) as deliver,
+                patch("sys.stdout", buf),
+            ):
+                current_rc = late.main(
+                    [
+                        "--cbp",
+                        str(path),
+                        "--now",
+                        AT_215.isoformat(),
+                        "--state",
+                        str(state),
+                    ]
+                )
+                reminder_rc = late.main(
+                    [
+                        "--reminders",
+                        "--now",
+                        REMIND_14.isoformat(),
+                        "--state",
+                        str(state),
+                        "--send",
+                    ]
+                )
+            self.assertEqual(current_rc, 0)
+            self.assertEqual(reminder_rc, 0)
+            self.assertIn("OK: CBP raw report is current", buf.getvalue())
+            self.assertEqual(deliver.call_count, 1)
+
+    def test_reminders_send_nothing_when_alert_flag_is_off(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            env = reminder_env(LATE_REPORT_ALERT_ENABLED="false")
+            rc, deliver, _out = self._run_reminders(REMIND_14, state, env=env)
+            self.assertEqual(rc, 0)
+            deliver.assert_not_called()
+            self.assertFalse(state.exists())
+
+    def test_no_reminder_before_the_14_day_window(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            rc, deliver, _out = self._run_reminders(BEFORE_REMINDERS, state)
+            self.assertEqual(rc, 0)
+            deliver.assert_not_called()
+
+
+class ReminderStateTests(unittest.TestCase):
+    def test_old_state_file_still_loads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "state.json"
+            path.write_text('{"sent":["bm:2026-12-10T14"]}\n', encoding="utf-8")
+            state = late.load_state(path)
+            self.assertEqual(state["sent"], ["bm:2026-12-10T14"])
+            self.assertEqual(state["reminders"]["sent"], [])
+
+    def test_recording_a_late_report_keeps_the_reminder_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "state.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "sent": ["bm:2026-12-10T14"],
+                        "reminders": {"renewed_on": RENEWED_ON, "sent": ["14d"]},
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            late.record_sent(path, ["gateway:2026-12-10T14"])
+            state = late.load_state(path)
+            self.assertEqual(state["sent"], ["bm:2026-12-10T14", "gateway:2026-12-10T14"])
+            self.assertEqual(state["reminders"]["renewed_on"], RENEWED_ON)
+            self.assertEqual(state["reminders"]["sent"], ["14d"])
+
+    def test_recording_a_reminder_keeps_the_late_report_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "state.json"
+            path.write_text('{"sent":["bm:2026-12-10T14"]}\n', encoding="utf-8")
+            late.record_reminder_sent(path, RENEWED_ON, "14d")
+            state = late.load_state(path)
+            self.assertEqual(state["sent"], ["bm:2026-12-10T14"])
+            self.assertEqual(state["reminders"]["sent"], ["14d"])
 
 
 if __name__ == "__main__":
