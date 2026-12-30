@@ -10,6 +10,7 @@ CBP feeds ──cron──> bwt-updater Worker ──writes──> KV "bwt-data"
 visitor ──> Cloudflare Pages ──> functions/_middleware.js ┘
                  │  /                    static index.html + six <!--bwt:…--> markers filled from KV "fields"
                  │  /data/bwt.xml        KV "bwt.xml"
+                 │  /data/bwt-live.json  KV "bwt-live.json"
                  │  /data/bwt-all.xml    KV "bwt-all.xml"
                  │  /data/last-fetch.txt KV "last-fetch"
                  └─ everything else      static files from _site (headers from _headers)
@@ -27,7 +28,15 @@ If KV is empty or fails, every path falls back to the static copy staged at depl
 | Live-wait proxy | `worker/` (`brownsville-bwt`) | separate, unchanged |
 
 KV keys written by the updater: `bwt.xml`, `fields` (JSON of the six baked markers),
-`bwt-all.xml`, `last-fetch`, `last-run` (JSON log of the latest cron run).
+`bwt-live.json`, `api-hour`, `bwt-all.xml`, `last-fetch`, `last-run` (JSON log of the latest cron run).
+
+`bwt-live.json` holds the newest report per bridge: `bridges` (waits, report time, source `rss` or `api`)
+and `rss` (the same data as one RSS feed, which the homepage reads and `fields` is baked from).
+
+**CBP JSON fallback (off by default).** With the updater variable `CBP_API_FALLBACK=1`, a run at :15 or later
+fetches `https://bwt.cbp.gov/api/bwtnew` if an open bridge's RSS report is from an earlier hour. Once that JSON has
+this hour's report for every late bridge, `api-hour` stops more fetches until the next hour. Turn it on
+when deploying: `npx wrangler deploy --var CBP_API_FALLBACK:1`. Without it, `bwt-live.json` is RSS only.
 
 ## History
 
@@ -48,8 +57,10 @@ Without them the workflow runs the tests and skips the deploy with a warning.
 
 `cloudflare/late-report/` is a separate cron Worker (`bwt-late-report`). At
 minute 15 it `workflow_dispatch`es `.github/workflows/check-cbp-late-report.yml`.
-That Action reads CBP's raw Brownsville RSS and, when
-`LATE_REPORT_ALERT_ENABLED` is true, emails the addresses in
+That Action reads CBP's raw Brownsville RSS. If a bridge looks late, it also
+checks `bwt-live.json` and then CBP's JSON, because the updater has not run
+since :00. If the bridge is late in all of them and
+`LATE_REPORT_ALERT_ENABLED` is true, it emails the addresses in
 the repository secret `LATE_REPORT_ALERT_TO` (comma-separated).
 When that secret is blank, the alert goes to the testing Gmail address.
 CBP addresses in that list are kept. The public Actions log prints only

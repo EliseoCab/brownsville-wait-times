@@ -51,6 +51,7 @@ async function call(pathname, kv, method = "GET") {
 const FULL = {
   fields: JSON.stringify(FIELDS),
   "bwt.xml": "<rss>kv</rss>",
+  "bwt-live.json": '{"bridges":{},"rss":"<rss>kv</rss>"}',
   "bwt-all.xml": "<border_wait_time>kv</border_wait_time>",
   "last-fetch": "2026-12-06T17:10:07Z",
 };
@@ -58,6 +59,7 @@ const FULL = {
 // Data files come straight from KV, with the live site's headers.
 for (const [p, key, type] of [
   ["/data/bwt.xml", "bwt.xml", "application/xml; charset=utf-8"],
+  ["/data/bwt-live.json", "bwt-live.json", "application/json; charset=utf-8"],
   ["/data/bwt-all.xml", "bwt-all.xml", "application/xml; charset=utf-8"],
   ["/data/last-fetch.txt", "last-fetch", "text/plain; charset=utf-8"],
 ]) {
@@ -75,6 +77,13 @@ for (const [p, key, type] of [
   const { res, body } = await call("/data/bwt.xml", kvStore(FULL), "HEAD");
   assert.equal(res.headers.get("x-bwt-source"), "kv");
   assert.equal(body, "");
+}
+
+// Regression: before the updater first writes bwt-live.json, the route must 404 so the homepage uses its other feeds.
+{
+  const { res, nextCalls } = await call("/data/bwt-live.json", kvStore({}));
+  assert.equal(res.status, 404);
+  assert.equal(nextCalls, 1);
 }
 
 // Homepage: static page with every marker filled from KV "fields"; static headers kept.

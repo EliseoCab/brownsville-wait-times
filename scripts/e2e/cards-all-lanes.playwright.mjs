@@ -17,7 +17,7 @@ const xml = (general) => `<?xml version='1.0'?><rss version='2.0'><channel><pubD
 
 const browser = await chromium.launch();
 async function cards(general, filter) {
-  const page = await (await browser.newContext({ locale: "en-US" })).newPage();
+  const page = await (await browser.newContext({ locale: "en-US", serviceWorkers: "block" })).newPage();
   await page.route("**/data/bwt.xml*", (r) => r.fulfill({ status: 200, contentType: "application/xml", body: xml(general) }));
   await page.route("**/brownsville-bwt.borderwait.workers.dev/**", (r) => r.abort());
   await page.route("**/bwt.cbp.gov/**", (r) => r.abort());

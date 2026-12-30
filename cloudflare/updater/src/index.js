@@ -1,6 +1,7 @@
 // bwt-updater: replaces the GitHub Actions "Update CBP wait times" workflow.
 // Cron fetches both CBP feeds, validates them, and writes to KV only on success.
 import { buildFields, applyFields, MARKERS } from "../../shared/bake.js";
+import { buildLive } from "./live.js";
 
 const BWT_URL = "https://bwt.cbp.gov/api/bwtRss/HTML/44,43/42,45,44,43/42,45,43";
 const ALL_URL = "https://bwt.cbp.gov/xml/bwt.xml";
@@ -19,25 +20,45 @@ async function fetchValid(url, needle) {
   return null;
 }
 
-export async function refresh(env) {
+export async function refresh(env, now = Date.now()) {
   const kv = env.BWT_KV;
-  const log = { bwt: "skipped", all: "skipped" };
+  const log = { bwt: "skipped", api: "skipped", all: "skipped" };
 
+  let rss = null;
   const xml = await fetchValid(BWT_URL, "<item>");
   if (xml) {
     let fields = null;
     try { fields = buildFields(xml); } catch (e) { log.bwt = "bake-error " + e.message; }
     // Only accept the main feed if the bake produced real fields.
     if (fields && fields.asof !== "—") {
+      rss = xml;
       const prev = await kv.get("bwt.xml");
       if (prev !== xml) {
         await kv.put("bwt.xml", xml);
-        await kv.put("fields", JSON.stringify(fields));
         log.bwt = "updated";
       } else log.bwt = "unchanged";
       await kv.put("last-fetch", new Date().toISOString().replace(/\.\d+Z$/, "Z"));
     } else if (!log.bwt.startsWith("bake-error")) log.bwt = "rejected (no parsable stamp)";
   } else log.bwt = "fetch-failed (kept previous)";
+
+  // Newest report per bridge -> bwt-live.json and the baked homepage fields. If RSS failed, start from the last good one.
+  try {
+    rss = rss || (await kv.get("bwt.xml"));
+    if (rss) {
+      const previous = await kv.get("bwt-live.json");
+      const { live, log: apiLog } = await buildLive(env, rss, previous, now);
+      log.api = apiLog;
+      const next = JSON.stringify(live);
+      if (next !== previous) {
+        const fields = JSON.stringify(buildFields(live.rss, now));
+        await kv.put("bwt-live.json", next);
+        await kv.put("fields", fields);
+      }
+    }
+  } catch (e) {
+    log.api = "error " + e.message;
+    if (rss) await kv.put("fields", JSON.stringify(buildFields(rss, now)));
+  }
 
   const all = await fetchValid(ALL_URL, "<port>");
   if (all) {

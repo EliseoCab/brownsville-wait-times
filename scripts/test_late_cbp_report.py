@@ -363,6 +363,110 @@ class FetchFailureAndCliTests(unittest.TestCase):
         self.assertNotIn("@", logged)
 
 
+LIVE_URL = "https://site.test/bwt-live.json"
+API_URL = "https://cbp.test/bwtnew"
+
+
+def api_json(date=DATE, minutes="10", **times):
+    ports = {"bm": "535501", "gw": "535504", "va": "535502", "li": "535503"}
+    lane = {"operational_status": "delay", "delay_minutes": minutes, "lanes_open": "1"}
+    closed = {"operational_status": "Lanes Closed", "update_time": "", "delay_minutes": "", "lanes_open": ""}
+    return json.dumps(
+        [{"port_number": "070801", "date": date}]
+        + [
+            {
+                "port_number": ports[key],
+                "crossing_name": key,
+                "date": date,
+                "passenger_vehicle_lanes": {
+                    "maximum_lanes": "4",
+                    "standard_lanes": {**lane, "update_time": f"At {time} CST"},
+                    "ready_lanes": closed,
+                },
+            }
+            for key, time in times.items()
+        ]
+    )
+
+
+class OtherSourcesTests(unittest.TestCase):
+    """The alert means RSS, the site's merged file and CBP's JSON are all late."""
+
+    def run_check(self, xml, live=None, api=None, now="2026-12-10T14:15:00-06:00"):
+        answers = {LIVE_URL: live, API_URL: api}
+        self.fetched = []
+
+        def fake_curl(cmd, **_kwargs):
+            url = cmd[-1]
+            self.fetched.append(url)
+            if answers[url] is None:
+                raise late.subprocess.CalledProcessError(22, "curl")
+            return unittest.mock.Mock(stdout=answers[url].encode("utf-8"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cbp.xml"
+            path.write_text(xml, encoding="utf-8")
+            out = Path(tmp) / "out.txt"
+            args = ["--cbp", str(path), "--now", now, "--state", str(Path(tmp) / "state.json")]
+            with (
+                patch.dict(os.environ, {"GITHUB_OUTPUT": str(out), "LATE_REPORT_ALERT_RENEWED_ON": "2026-12-01"}),
+                patch.object(late.subprocess, "run", fake_curl),
+                patch("sys.stdout", io.StringIO()),
+            ):
+                self.assertEqual(late.main(args + ["--live-url", LIVE_URL, "--api-url", API_URL]), 0)
+            return out.read_text(encoding="utf-8")
+
+    def test_no_extra_downloads_when_rss_is_current(self):
+        self.assertIn("alert=false", self.run_check(four_bridges()))
+        self.assertEqual(self.fetched, [])
+
+    def test_quiet_when_the_merged_file_is_current(self):
+        live = json.dumps({"bridges": {}, "rss": four_bridges()})
+        self.assertIn("alert=false", self.run_check(four_bridges(bm=OLD_1PM), live=live))
+        self.assertEqual(self.fetched, [LIVE_URL])
+
+    def test_quiet_when_only_the_json_api_is_current(self):
+        # At :15 the merged file is from :00, so it alone would raise a false alarm.
+        live = json.dumps({"bridges": {}, "rss": four_bridges(bm=OLD_1PM)})
+        out = self.run_check(four_bridges(bm=OLD_1PM), live=live, api=api_json(bm="2:00 pm"))
+        self.assertIn("alert=false", out)
+        self.assertEqual(self.fetched, [LIVE_URL, API_URL])
+
+    def test_fires_when_every_source_is_late(self):
+        live = json.dumps({"bridges": {}, "rss": four_bridges(bm=OLD_1PM)})
+        out = self.run_check(four_bridges(bm=OLD_1PM), live=live, api=api_json(bm="1:00 pm", gw="2:00 pm"))
+        self.assertIn("alert_subject=BWT: CBP wait-time report not updated for 2:00 PM", out)
+        self.assertIn("- B&M: latest report is 1:00 PM CST", out)
+        self.assertIn("late_bridges=B&M\n", out)
+
+    def test_only_the_bridge_late_everywhere_is_named(self):
+        # Two sources each cover a different bridge; neither may undo the other.
+        live = json.dumps({"bridges": {}, "rss": four_bridges(bm=FRESH_2PM, gw=OLD_1PM, va=OLD_1PM)})
+        xml = four_bridges(bm=OLD_1PM, gw=OLD_1PM, va=OLD_1PM)
+        out = self.run_check(xml, live=live, api=api_json(gw="2:00 pm", va="1:00 pm", bm="1:00 pm"))
+        self.assertIn("late_bridges=Veterans\n", out)
+
+    def test_failed_or_broken_sources_leave_the_rss_answer(self):
+        for live, api in ((None, None), ("<html>", "[]"), ("{}", '{"port_number": 1}'), ("[]", "[null]")):
+            with self.subTest(live=live, api=api):
+                out = self.run_check(four_bridges(bm=OLD_1PM), live=live, api=api)
+                self.assertIn("alert=true", out)
+                self.assertEqual(self.fetched, [LIVE_URL, API_URL])
+
+    def test_yesterdays_json_at_the_same_clock_hour_is_still_late(self):
+        out = self.run_check(four_bridges(bm=OLD_1PM), api=api_json(date="12/9/2026", bm="2:00 pm"))
+        self.assertIn("alert=true", out)
+
+    def test_json_lane_without_a_wait_is_not_a_report(self):
+        out = self.run_check(four_bridges(bm=OLD_1PM), api=api_json(minutes="", bm="2:00 pm"))
+        self.assertIn("alert=true", out)
+
+    def test_workflow_passes_both_sources(self):
+        text = (ROOT / ".github/workflows/check-cbp-late-report.yml").read_text(encoding="utf-8")
+        self.assertIn("--live-url https://brownsvillewaittimes.com/data/bwt-live.json", text)
+        self.assertIn("--api-url https://bwt.cbp.gov/api/bwtnew", text)
+
+
 class WorkflowGuardTests(unittest.TestCase):
     def test_old_alert_workflows_are_removed(self):
         workflows = ROOT / ".github/workflows"
