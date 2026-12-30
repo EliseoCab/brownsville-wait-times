@@ -30,7 +30,8 @@ try {
     });
     const settle = async () => {
       await page.clock.runFor(3000);
-      await page.waitForFunction(() => !document.getElementById("refreshBtn").disabled, null, { polling: 100 });
+      // Locator wait, not waitForFunction: the homepage CSP blocks waitForFunction's eval.
+      await page.locator("#refreshBtn:not([disabled])").waitFor({ timeout: 10000 });
     };
 
     await page.goto(BASE, { waitUntil: "load" });
