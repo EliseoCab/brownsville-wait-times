@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser check: the homepage FAQ is collapsed, opens on tap, follows the language toggle, sits last in <main>.
-// Not run by CI (no Playwright there). Run by hand: python3 -m http.server 8080 &  node scripts/e2e/homepage-faq.playwright.mjs
+// Run by CI on every pull request. Run by hand: python3 -m http.server 8080 &  node scripts/e2e/homepage-faq.playwright.mjs
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");

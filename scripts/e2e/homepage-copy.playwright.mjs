@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser check for the homepage heading and bridge paragraph (EN + ES, desktop + phone).
-// Not run by CI (CI has no Playwright); run it by hand before merging a change to this copy:
+// Run by CI on every pull request, and by hand before merging a change to this copy:
 //   python3 -m http.server 8080 &   node scripts/e2e/homepage-copy.playwright.mjs
 // BASE_URL overrides http://localhost:8080/ .
 import assert from "node:assert/strict";

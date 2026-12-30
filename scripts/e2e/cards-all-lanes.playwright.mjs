@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser check: shortest/longest cards compare general, Ready and SENTRI lanes and name the lane.
-// Not run by CI (no Playwright there). Run by hand: python3 -m http.server 8080 &  node scripts/e2e/cards-all-lanes.playwright.mjs
+// Run by CI on every pull request. Run by hand: python3 -m http.server 8080 &  node scripts/e2e/cards-all-lanes.playwright.mjs
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser check that the camera section holds its space while cameras are checked (cameras answer: online).
-// Not run by CI (no Playwright there). Run by hand: python3 -m http.server 8080 &  node scripts/e2e/live-cams-space.playwright.mjs
+// Run by CI on every pull request. Run by hand: python3 -m http.server 8080 &  node scripts/e2e/live-cams-space.playwright.mjs
 // The camera host is stubbed with a tiny image that is released on demand. BASE_URL overrides http://localhost:8080 .
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
