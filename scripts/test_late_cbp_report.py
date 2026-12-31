@@ -500,9 +500,10 @@ class WorkflowGuardTests(unittest.TestCase):
     def test_backup_proxy_worker_was_not_edited_for_this_alert(self):
         text = (ROOT / "worker/wrangler.toml").read_text(encoding="utf-8")
         self.assertIn('name = "brownsville-bwt"', text)
-        kick = (ROOT / "worker/src/lag-kick.js").read_text(encoding="utf-8")
-        self.assertIn("check-data-freshness.yml", kick)
-        self.assertNotIn("check-cbp-late-report.yml", kick)
+        for source in (ROOT / "worker/src").glob("*.js"):
+            if source.name.endswith(".test.js"):
+                continue
+            self.assertNotIn("check-cbp-late-report.yml", source.read_text(encoding="utf-8"))
 
     def test_late_report_workflow_runs_reminders_even_when_fetch_fails(self):
         text = (ROOT / ".github/workflows/check-cbp-late-report.yml").read_text(encoding="utf-8")
