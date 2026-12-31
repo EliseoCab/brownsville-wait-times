@@ -14,7 +14,7 @@ main = "src/index.js"
 compatibility_date = "2025-08-01"
 
 # Warm the edge cache every 5 min.
-# Lag alarm kicks only at :15/:30/:45 (three per hour). */5 is cache warming only.
+# All four triggers run the same scheduled refreshes.
 [triggers]
 crons = ["*/5 * * * *", "15 * * * *", "30 * * * *", "45 * * * *"]
 

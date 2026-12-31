@@ -3,17 +3,11 @@
  *
  * Deploy:  cd worker && npx wrangler deploy
  * Secret:  npx wrangler secret put X_BEARER_TOKEN
- * Secret:  npx wrangler secret put GITHUB_DISPATCH_TOKEN  (lag-alarm backup kick)
- * Cron:    every 5 min warms cache; lag alarm kicks at :10/:25/:40 only
+ * Cron:    every 5 min, plus :15/:30/:45, warms cache
  *
  * Security: CORS allowlist, security headers, per-IP rate limits (Cache API).
  */
 
-import {
-  LAG_ALARM_KICK_CRONS,
-  isLagAlarmKickCron,
-  kickLagAlarmWorkflow,
-} from "./lag-kick.js";
 import { NORTHBOUND_ANCHORS, northboundIntoUs } from "./northbound.js";
 
 const CBP_URL =
@@ -522,7 +516,7 @@ async function cachedDfoPosts(request, env) {
 
 async function refreshDfoPosts(event, env) {
   // Keep all cron triggers, but refresh X only at :00 and :30 on the main trigger.
-  // At :30 the lag-alarm trigger also fires; it must not make a second X call.
+  // At :30 the separate :30 trigger also fires; it must not make a second X call.
   if (!event || event.cron !== "*/5 * * * *") return;
   const slot = typeof event.scheduledTime === "number" ? event.scheduledTime : Date.now();
   if (new Date(slot).getUTCMinutes() % 30 !== 0) return;
@@ -801,8 +795,6 @@ export default {
               all: "/all",
               x: "/x/dfolaredo",
               hasXBearer: !!(env && env.X_BEARER_TOKEN),
-              hasGithubDispatchToken: !!(env && env.GITHUB_DISPATCH_TOKEN),
-              lagAlarmKickCrons: LAG_ALARM_KICK_CRONS,
               cacheTtlSeconds: CACHE_TTL_SECONDS,
               rateLimits: {
                 x: RATE_LIMITS.x,
@@ -874,23 +866,6 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(
       (async function () {
-        if (isLagAlarmKickCron(event && event.cron)) {
-          try {
-            const kick = await kickLagAlarmWorkflow(env);
-            if (kick.skipped) {
-              console.log("lag-kick skipped:", kick.reason);
-            } else if (!kick.ok) {
-              console.log("lag-kick failed:", kick.status, kick.error);
-            } else {
-              console.log("lag-kick dispatched check-data-freshness.yml");
-            }
-          } catch (kickErr) {
-            console.log(
-              "lag-kick error:",
-              kickErr && kickErr.message ? kickErr.message : kickErr
-            );
-          }
-        }
         try {
           const text = await fetchCbpFeed();
           await putCachedFeed(text, "cbp-cron");

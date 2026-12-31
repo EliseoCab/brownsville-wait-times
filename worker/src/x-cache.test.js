@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import worker from "./index.js";
@@ -57,7 +58,7 @@ function database() {
 
 async function fixture(t, useDb = true) {
   const old = { fetch: globalThis.fetch, caches: globalThis.caches, now: Date };
-  const state = { now: START, x: 0, cbp: 0, xFail: false, legacy: null };
+  const state = { github: [], now: START, x: 0, cbp: 0, xFail: false, legacy: null };
   function makeCache() {
     const entries = new Map();
     const key = (r) => typeof r === "string" ? r : r.url;
@@ -100,7 +101,10 @@ async function fixture(t, useDb = true) {
       state.cbp++;
       return new Response("<rss><channel><item><title>Fixture</title></item></channel></rss>");
     }
-    if (url.startsWith("https://api.github.com/")) return new Response(null, { status: 204 });
+    if (url.startsWith("https://api.github.com/")) {
+      state.github.push(url);
+      return new Response(null, { status: 204 });
+    }
     throw new Error("Unexpected network call: " + url);
   };
   const db = useDb ? database() : null;
@@ -226,5 +230,20 @@ describe("scheduled X posts", () => {
     f.state.now += 20 * MINUTE;
     assert.equal((await (await f.request("/x/dfolaredo?fresh=1")).json()).posts.length, 1);
     assert.equal(f.state.x, 2);
+  });
+});
+
+describe("scheduled workflow dispatch", () => {
+  it("regression: scheduled runs no longer call GitHub for the deleted freshness workflow, and all crons still refresh CBP", async (t) => {
+    const f = await fixture(t, false);
+    f.env.GITHUB_DISPATCH_TOKEN = "fixture-token";
+    const config = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+    const crons = JSON.parse(/^crons\s*=\s*(.+)$/m.exec(config)[1]);
+    assert.deepEqual(crons, ["*/5 * * * *", "15 * * * *", "30 * * * *", "45 * * * *"]);
+    for (const minute of [15, 30, 45, 60]) {
+      for (const cron of crons) await f.cron(minute, cron);
+    }
+    assert.deepEqual(f.state.github, []);
+    assert.equal(f.state.cbp, 4 * crons.length * 2);
   });
 });
