@@ -11,6 +11,8 @@ if [[ -f data/bwt.xml ]]; then
   python3 scripts/bake_static_waits.py _site/index.html data/bwt.xml
 fi
 cp -R gateway bm veterans los-indios all-ports privacy _site/
+cp _routes.json _site/_routes.json
+
 cp icons/icon-192.png icons/icon-512.png icons/apple-touch-icon.png icons/favicon-32.png icons/favicon.ico icons/favicon.svg _site/icons/
 # Root copies so crawlers and browsers that request /favicon.ico and
 # /apple-touch-icon.png without reading HTML do not 404.
