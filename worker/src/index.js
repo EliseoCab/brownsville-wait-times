@@ -28,7 +28,10 @@ const CACHE_TTL_SECONDS = 120;
 /** Keep a longer copy in the Cache API so we can serve it if CBP is down. */
 const STALE_TTL_SECONDS = 1800;
 const ALL_CACHE_TTL_SECONDS = 180; // 3 min for national feed
-const X_CACHE_TTL_SECONDS = 300; // 5 min
+const X_ATTEMPT_KEY = "https://brownsville-bwt.internal/x/dfolaredo-attempt.json";
+const X_REFRESH_MS = 30 * 60 * 1000;
+const X_CACHE_TTL_SECONDS = 30 * 24 * 60 * 60; // Retain the last good posts
+const X_LOCAL_CACHE_MS = 5 * 60 * 1000; // Recheck shared D1 copy every 5 min
 const X_SCREEN_NAME = "DFOLaredo";
 const X_POST_COUNT = 5;
 
@@ -43,7 +46,7 @@ const ALLOWED_ORIGINS = [
 
 /** Per-IP limits: { limit, windowSeconds } */
 const RATE_LIMITS = {
-  xFresh: { limit: 8, windowSeconds: 60 }, // ?fresh=1 hits X API
+  xFresh: { limit: 8, windowSeconds: 60 }, // Legacy entry retained in /health
   x: { limit: 45, windowSeconds: 60 },
   feedFresh: { limit: 20, windowSeconds: 60 },
   feed: { limit: 90, windowSeconds: 60 },
@@ -448,44 +451,121 @@ async function fetchDfoLaredoPosts(env) {
   };
 }
 
-async function cachedDfoPosts(request, env, ctx, fresh) {
-  const cache = caches.default;
-  const cacheReq = new Request(X_CACHE_KEY);
+function parseXPayload(body) {
+  try {
+    const data = JSON.parse(body);
+    if (data && data.ok === true && Array.isArray(data.posts)) {
+      return { body: body, storedAt: data.fetchedAt || null };
+    }
+  } catch (_) {}
+  return null;
+}
 
-  if (!fresh) {
-    const hit = await cache.match(cacheReq);
+function xCacheResponse(entry, now) {
+  return new Response(entry.body, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=" + X_CACHE_TTL_SECONDS,
+      "X-BWT-Stored-At": entry.storedAt || "",
+      "X-BWT-Checked-At": String(now),
+    },
+  });
+}
+
+// Public requests only read saved posts; they never call the paid X API.
+async function cachedDfoPosts(request, env) {
+  const now = Date.now();
+  const key = new Request(X_CACHE_KEY);
+  let entry = null;
+  let checkedAt = NaN;
+  try {
+    const hit = await caches.default.match(key);
     if (hit) {
-      const ageHdr = hit.headers.get("X-BWT-Stored-At");
-      const age = ageHdr
-        ? (Date.now() - Date.parse(ageHdr)) / 1000
-        : Number.POSITIVE_INFINITY;
-      if (Number.isFinite(age) && age < X_CACHE_TTL_SECONDS) {
-        const headers = new Headers(hit.headers);
-        Object.keys(corsHeaders(request)).forEach(function (k) {
-          headers.set(k, corsHeaders(request)[k]);
-        });
-        headers.set("X-BWT-Source", "x-cache");
-        return new Response(hit.body, { status: hit.status, headers: headers });
+      entry = parseXPayload(await hit.text());
+      checkedAt = Number(hit.headers.get("X-BWT-Checked-At") || NaN);
+    }
+  } catch (_) {}
+
+  // The Cache API is local to one data center; D1 shares cron results globally.
+  if (env && env.DB && (!entry || !(now - checkedAt < X_LOCAL_CACHE_MS))) {
+    try {
+      const row = await env.DB.prepare("SELECT payload FROM x_posts_cache WHERE id = 1").first();
+      const saved = row && row.payload ? parseXPayload(row.payload) : null;
+      if (saved && (!entry || !(Date.parse(entry.storedAt) > Date.parse(saved.storedAt)))) {
+        entry = saved;
       }
+      if (entry) {
+        try {
+          await caches.default.put(key, xCacheResponse(entry, now));
+        } catch (_) {}
+      }
+    } catch (_) {
+      // Before the first scheduled refresh the table may not exist.
     }
   }
 
-  const payload = await fetchDfoLaredoPosts(env);
-  const res = new Response(JSON.stringify(payload), {
+  if (!entry) {
+    return jsonResponse(request, { ok: true, posts: [], fetchedAt: null, stale: true }, 200, 0);
+  }
+  const stale = !(now - Date.parse(entry.storedAt) < X_REFRESH_MS);
+  return new Response(entry.body, {
     status: 200,
     headers: corsHeaders(request, {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=" + X_CACHE_TTL_SECONDS,
-      "X-BWT-Source": "x-live",
-      "X-BWT-Stored-At": new Date().toISOString(),
+      "Cache-Control": "public, max-age=60",
+      "X-BWT-Source": stale ? "x-stale" : "x-cache",
+      "X-BWT-Stored-At": entry.storedAt || "",
     }),
   });
-  if (ctx && ctx.waitUntil) {
-    ctx.waitUntil(cache.put(cacheReq, res.clone()));
+}
+
+async function refreshDfoPosts(event, env) {
+  // Keep all cron triggers, but refresh X only at :00 and :30 on the main trigger.
+  // At :30 the lag-alarm trigger also fires; it must not make a second X call.
+  if (!event || event.cron !== "*/5 * * * *") return;
+  const slot = typeof event.scheduledTime === "number" ? event.scheduledTime : Date.now();
+  if (new Date(slot).getUTCMinutes() % 30 !== 0) return;
+
+  // Claim the slot before calling X, including when the X request later fails.
+  if (env && env.DB) {
+    await env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS x_posts_cache (id INTEGER PRIMARY KEY CHECK (id = 1), attempted_at INTEGER NOT NULL, payload TEXT)"
+    ).run();
+    const claim = await env.DB.prepare(
+      "INSERT INTO x_posts_cache (id, attempted_at) VALUES (1, ?) " +
+      "ON CONFLICT(id) DO UPDATE SET attempted_at = excluded.attempted_at " +
+      "WHERE x_posts_cache.attempted_at <= excluded.attempted_at - ? RETURNING id"
+    ).bind(slot, X_REFRESH_MS).first();
+    if (!claim) return;
   } else {
-    await cache.put(cacheReq, res.clone());
+    const key = new Request(X_ATTEMPT_KEY);
+    const previous = await caches.default.match(key);
+    if (previous && slot - Number(await previous.text()) < X_REFRESH_MS) return;
+    await caches.default.put(key, new Response(String(slot), {
+      headers: { "Cache-Control": "public, max-age=" + (X_REFRESH_MS / 1000) },
+    }));
   }
-  return res;
+
+  const payload = await fetchDfoLaredoPosts(env);
+  const body = JSON.stringify(payload);
+  let dbError = null;
+  if (env && env.DB) {
+    try {
+      await env.DB.prepare("UPDATE x_posts_cache SET payload = ? WHERE id = 1").bind(body).run();
+    } catch (err) {
+      dbError = err;
+    }
+  }
+  try {
+    await caches.default.put(
+      new Request(X_CACHE_KEY),
+      xCacheResponse({ body: body, storedAt: payload.fetchedAt }, Date.now())
+    );
+  } catch (err) {
+    if (!env || !env.DB) throw err;
+  }
+  if (dbError) throw dbError;
 }
 
 const CHECKIN_BRIDGES = {
@@ -747,14 +827,14 @@ export default {
       }
 
       if (path === "/x/dfolaredo") {
-        const rate = await enforceRateLimit(request, fresh ? "xFresh" : "x");
+        // Ignore ?fresh=1: only scheduled runs refresh X.
+        const rate = await enforceRateLimit(request, "x");
         if (rate instanceof Response) return rate;
         try {
-          const res = await cachedDfoPosts(request, env, ctx, fresh);
+          const res = await cachedDfoPosts(request, env);
           return withRateHeaders(res, rate);
-        } catch (xErr) {
-          const message = xErr && xErr.message ? xErr.message : String(xErr);
-          return withRateHeaders(jsonResponse(request, { ok: false, error: message }, 502, 0), rate);
+        } catch (_) {
+          return withRateHeaders(jsonResponse(request, { ok: true, posts: [], fetchedAt: null, stale: true }, 200, 0), rate);
         }
       }
 
@@ -824,9 +904,7 @@ export default {
           // Keep last good national feed if CBP blips.
         }
         try {
-          // Cron warm — synthetic request for CORS/header helpers
-          const fakeReq = new Request("https://brownsville-bwt.internal/x/dfolaredo?fresh=1");
-          await cachedDfoPosts(fakeReq, env, null, true);
+          await refreshDfoPosts(event, env);
         } catch (_) {
           // X warm is best-effort
         }

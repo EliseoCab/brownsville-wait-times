@@ -73,7 +73,7 @@ On the live page, after hard-refresh, **Refresh times** should show **Live · CB
 
 | Route | Limit |
 |-------|--------|
-| `GET /x/dfolaredo?fresh=1` | 8 / minute |
+| `GET /x/dfolaredo?fresh=1` | 45 / minute (saved posts only) |
 | `GET /x/dfolaredo` | 45 / minute |
 | `GET /?fresh=1` | 20 / minute |
 | `GET /` (cached feed) | 90 / minute |
@@ -97,6 +97,8 @@ No need to change `FEED_PROXY_URL` unless the workers.dev hostname changes.
 ## @DFOLaredo posts (`/x/dfolaredo`)
 
 The Worker exposes latest posts for the page carousel:
+
+Public requests only read saved posts; fresh=1 does not refresh X. The five-minute cron refreshes X at :00 and :30 and saves the result in the existing D1 database and Cache API.
 
 ```text
 GET https://brownsville-bwt.borderwait.workers.dev/x/dfolaredo
