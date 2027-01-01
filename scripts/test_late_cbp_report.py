@@ -982,16 +982,16 @@ class AuditTrailTests(unittest.TestCase):
             lines[3],
             "- 535501 B&M: date=12/30/2026; update_time=[passenger standard=At 1:00 pm CST, "
             "pedestrian standard=At 1:05 pm CST]; newest=2026-12-30 1:05:00 PM CST; "
-            "current for 2026-12-30 2:00 PM CST: no",
+            "API current for 2026-12-30 2:00 PM CST: no",
         )
         self.assertIn("- 535502 Veterans International:", lines[4])
         self.assertIn("newest=2026-12-30 1:00:00 PM CST", lines[4])
         self.assertEqual(
             lines[5],
-            "- 535503 Los Indios: not in API response; newest none; current for 2026-12-30 2:00 PM CST: no",
+            "- 535503 Los Indios: not in API response; newest none; API current for 2026-12-30 2:00 PM CST: no",
         )
         self.assertIn("- 535504 Gateway:", lines[6])
-        self.assertTrue(lines[6].endswith("newest=2026-12-30 2:00:00 PM CST; current for 2026-12-30 2:00 PM CST: yes"))
+        self.assertTrue(lines[6].endswith("newest=2026-12-30 2:00:00 PM CST; API current for 2026-12-30 2:00 PM CST: yes"))
         self.assertIn("CBP API audit trail\n" + "\n".join(lines) + "\n", self.log)
 
     def test_api_failure_is_recorded_once_and_alert_still_sends(self):
@@ -1053,6 +1053,68 @@ class AuditTrailTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
         self.assertIn(f"- RSS: {late.CBP_FEED_URL} | fetched 2026-12-30 2:15:01 PM CST | HTTP error 503", self.log)
         self.assertIn("not fetched because RSS unavailable", self.log)
+
+    def test_audit_marks_closed_bridges_and_distinguishes_lagging_api(self):
+        # Regression: "current: no" did not say whether the bridge itself was closed
+        # or only CBP's API was behind an otherwise current report.
+        def at(clock):
+            return f"General Lanes: At {clock} CST 10 min delay 1 lane(s) open"
+
+        date = "1/2/2027"
+        xml = feed(
+            item(BM, "24 hrs/day", date, at("1:00 am")),
+            item(GW, "24 hrs/day", date, at("2:00 am")),
+            item(VA, "6 am-Midnight", date, at("11:00 pm")),
+            item(LI, "6 am-Midnight", date, at("11:00 pm")),
+        )
+        api = api_json(date=date, bm="1:00 am", gw="1:00 am", va="1:00 am", li="1:00 am")
+        subject, body = self.run_audit(xml=xml, api=api, extra=["--now", "2027-01-02T02:15:00-06:00"])
+        lines = {
+            line.split()[1]: line
+            for line in body.split("CBP API audit trail\n", 1)[1].splitlines()
+            if line.startswith("- 535")
+        }
+        expected = "API current for 2027-01-02 2:00 AM CST: no"
+        self.assertEqual(set(lines), set(late.API_PORTS))
+        self.assertIn("passenger standard=At 1:00 am CST", lines["535504"])
+        self.assertTrue(lines["535501"].endswith(expected))
+        self.assertTrue(lines["535504"].endswith(expected))
+        for port in ("535501", "535504"):
+            self.assertNotIn("(bridge closed)", lines[port])
+        for port in ("535502", "535503"):
+            self.assertTrue(lines[port].endswith(expected + " (bridge closed)"))
+        self.assertEqual(body.count("(bridge closed)"), 2)
+        self.assertEqual([b.name for b in self.report.late], ["B&M"])
+        self.assertEqual([b.name for b in self.report.current], ["Gateway"])
+        self.assertEqual(subject, "BWT: CBP wait-time report not updated for 2:00 AM")
+        self.assertEqual([cmd[-1] for cmd in self.calls], [late.DEFAULT_LIVE_URL, late.DEFAULT_API_URL])
+        self.assertIn("CBP API audit trail\n" + body.split("CBP API audit trail\n", 1)[1], self.log)
+
+        # Closed bridges, including the post-close grace period, are labeled even when absent from the API.
+        _subject, missing = self.run_audit(
+            xml=xml, api=api_json(date=date, bm="1:00 am"), extra=["--now", "2027-01-02T02:15:00-06:00"]
+        )
+        self.assertIn(
+            "- 535502 Veterans International: not in API response; newest none; " + expected + " (bridge closed)\n",
+            missing,
+        )
+        grace_xml = feed(
+            item(BM, "24 hrs/day", "1/1/2027", at("11:00 pm")),
+            item(GW, "24 hrs/day", "1/1/2027", at("11:00 pm")),
+            item(VA, "6 am-Midnight", "1/1/2027", at("11:00 pm")),
+            item(LI, "6 am-Midnight", "1/1/2027", at("11:00 pm")),
+        )
+        _subject, grace = self.run_audit(
+            xml=grace_xml,
+            api=api_json(date="1/1/2027", bm="11:00 pm", va="11:00 pm", li="11:00 pm", gw="11:00 pm"),
+            extra=["--now", "2027-01-02T00:15:00-06:00"],
+        )
+        self.assertEqual(
+            [b.status for b in self.report.bridges if b.bridge_id in ("veterans", "los_indios")],
+            ["grace", "grace"],
+        )
+        self.assertEqual(grace.split("CBP API audit trail\n", 1)[1].count("(bridge closed)"), 2)
+
 
     def test_workflow_records_rss_fetch_time_and_failure(self):
         # Regression: RSS is downloaded by the workflow, so its actual time and error must reach the audit.

@@ -99,6 +99,7 @@ class SourceAudit:
     fetched_at: datetime | None = None
     outcome: str = "not fetched because not needed"
     bridges: list[str] = field(default_factory=list)
+    api_data: tuple[str, dict[str, BridgeItem]] | None = field(default=None, repr=False)
 
 
 @dataclass
@@ -449,7 +450,9 @@ def fetch_failure(exc: Exception) -> str:
     return f"fetch error ({type(exc).__name__})"
 
 
-def api_audit_bridges(text: str, items: dict[str, BridgeItem], now: datetime) -> list[str]:
+def api_audit_bridges(
+    text: str, items: dict[str, BridgeItem], now: datetime, report: LateReport | None = None
+) -> list[str]:
     ports: dict[str, dict] = {}
     for port in json.loads(text):
         number = str(port.get("port_number"))
@@ -459,6 +462,9 @@ def api_audit_bridges(text: str, items: dict[str, BridgeItem], now: datetime) ->
                 ports[number] = port
     names = {spec["id"]: spec["short"] for spec in BRIDGES}
     names["veterans"] = "Veterans International"
+    closed_bridges = {
+        b.bridge_id for b in (report.bridges if report else []) if b.skipped and b.status in ("closed", "grace")
+    }
     local = chicago_now(now)
     hour = f"{local.date().isoformat()} {clock_ampm_tz(expected_hour(local))}"
     lines = []
@@ -466,8 +472,9 @@ def api_audit_bridges(text: str, items: dict[str, BridgeItem], now: datetime) ->
         bridge_id = API_PORTS[number]
         label = f"- {number} {names[bridge_id]}:"
         port = ports.get(number)
+        closed = " (bridge closed)" if bridge_id in closed_bridges else ""
         if port is None:
-            lines.append(f"{label} not in API response; newest none; current for {hour}: no")
+            lines.append(f"{label} not in API response; newest none; API current for {hour}: no{closed}")
             continue
         item = items.get(bridge_id)
         times = ", ".join(
@@ -479,7 +486,7 @@ def api_audit_bridges(text: str, items: dict[str, BridgeItem], now: datetime) ->
         lines.append(
             f"{label} date={api_date}; update_time=[{times or 'none'}]; "
             f"newest={audit_datetime(newest) if newest else 'none'}; "
-            f"current for {hour}: {'yes' if current else 'no'}"
+            f"API current for {hour}: {'yes' if current else 'no'}{closed}"
         )
     return lines
 
@@ -504,11 +511,19 @@ def fetch_items(
     if audit is not None:
         audit.outcome = "ok"
         if is_api:
-            try:
-                audit.bridges = api_audit_bridges(text, found, now)
-            except Exception as exc:  # noqa: BLE001 - auditing must not stop the alert
-                audit.bridges = [f"- CBP API bridge details unavailable ({type(exc).__name__})"]
+            audit.api_data = (text, found)
     return found
+
+
+def record_api_audit(audit: SourceAudit, now: datetime, report: LateReport) -> None:
+    if audit.api_data is None:
+        return
+    try:
+        text, items = audit.api_data
+        audit.bridges = api_audit_bridges(text, items, now, report)
+    except Exception as exc:  # noqa: BLE001 - auditing must not stop the alert
+        audit.bridges = [f"- CBP API bridge details unavailable ({type(exc).__name__})"]
+    audit.api_data = None
 
 
 def format_audit(audit: list[SourceAudit]) -> str:
@@ -736,9 +751,12 @@ def main(argv: list[str] | None = None) -> int:
             report = evaluate_late_report(
                 xml, now=now, grace_min=args.grace, already_sent=state.get("sent"), other_items=others
             )
+        record_api_audit(api_audit, now, report)
         report.audit = audit
         subject, body = format_late_report_alert(report)
     finally:
+        if api_audit.api_data is not None:
+            record_api_audit(api_audit, now, report)
         print(format_audit(audit), end="")
     keys = pending_keys(report)
 
