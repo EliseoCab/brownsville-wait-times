@@ -41,6 +41,7 @@ import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 from bwt_rss import (
     BRIDGES,
@@ -59,6 +60,8 @@ from bwt_rss import (
 from send_alert_email import deliver
 
 CBP_FEED_URL = "https://bwt.cbp.gov/api/bwtRss/HTML/44,43/42,45,44,43/42,45,43"
+DEFAULT_LIVE_URL = "https://brownsvillewaittimes.com/data/bwt-live.json"
+DEFAULT_API_URL = "https://bwt.cbp.gov/api/bwtnew"
 API_PORTS = {"535501": "bm", "535504": "gateway", "535502": "veterans", "535503": "los_indios"}
 POST_CLOSE_GRACE_MIN = 45
 DEFAULT_TEST_RECIPIENT = "eliseocab@gmail.com"
@@ -90,10 +93,20 @@ class BridgeLateCheck:
 
 
 @dataclass
+class SourceAudit:
+    name: str
+    url: str
+    fetched_at: datetime | None = None
+    outcome: str = "not fetched because not needed"
+    bridges: list[str] = field(default_factory=list)
+
+
+@dataclass
 class LateReport:
     now: datetime
     expected_hour: datetime
     bridges: list[BridgeLateCheck] = field(default_factory=list)
+    audit: list[SourceAudit] = field(default_factory=list)
 
     @property
     def late(self) -> list[BridgeLateCheck]:
@@ -354,6 +367,22 @@ def live_bridge_items(text: str, now: datetime) -> dict[str, BridgeItem]:
     return parse_bridge_items(json.loads(text)["rss"], now)
 
 
+def api_lane_times(port: dict) -> list[tuple[str, str]]:
+    """update_time of each lane that has a wait, the only times the check reads."""
+    groups = {
+        "commercial_vehicle_lanes": "commercial",
+        "passenger_vehicle_lanes": "passenger",
+        "pedestrian_lanes": "pedestrian",
+    }
+    return [
+        (f"{groups.get(group_name, group_name)} {lane_name.removesuffix('_lanes')}", str(lane.get("update_time")))
+        for group_name, group in port.items()
+        if isinstance(group, dict)
+        for lane_name, lane in group.items()
+        if isinstance(lane, dict) and str(lane.get("delay_minutes")).isdigit()
+    ]
+
+
 def api_bridge_items(text: str, now: datetime) -> dict[str, BridgeItem]:
     """Report times in CBP's JSON API, from lanes that have a wait."""
     items: dict[str, BridgeItem] = {}
@@ -363,13 +392,7 @@ def api_bridge_items(text: str, now: datetime) -> dict[str, BridgeItem]:
         if not bridge_id or not date_m:
             continue
         month, day, year = (int(x) for x in date_m.groups())
-        times = " ".join(
-            str(lane.get("update_time"))
-            for group in port.values()
-            if isinstance(group, dict)
-            for lane in group.values()
-            if isinstance(lane, dict) and str(lane.get("delay_minutes")).isdigit()
-        )
+        times = " ".join(time for _lane, time in api_lane_times(port))
         items[bridge_id] = BridgeItem(
             bridge_id=bridge_id,
             title=str(port.get("crossing_name")),
@@ -381,14 +404,121 @@ def api_bridge_items(text: str, now: datetime) -> dict[str, BridgeItem]:
     return items
 
 
-def fetch_items(url: str, parse, now: datetime) -> dict[str, BridgeItem]:
+def audit_now() -> datetime:
+    return datetime.now(CHICAGO)
+
+
+def audit_datetime(dt: datetime) -> str:
+    local = chicago_now(dt)
+    ampm = "AM" if local.hour < 12 else "PM"
+    return (
+        f"{local.date().isoformat()} {local.hour % 12 or 12}:{local.minute:02d}:"
+        f"{local.second:02d} {ampm} {local.tzname() or 'CT'}"
+    )
+
+
+def audit_text(value, limit: int = 120) -> str:
+    """One safe line from external data."""
+    text = "".join(ch if ch.isprintable() else " " for ch in str(value))
+    text = re.sub(r"\s+", " ", text).strip().replace("BWTALERT", "BWT_ALERT")
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def audit_url(url: str) -> str:
+    try:
+        parts = urlsplit(url)
+        host = parts.netloc.rsplit("@", 1)[-1]
+        return audit_text(urlunsplit((parts.scheme, host, parts.path, "", "")), 300)
+    except ValueError:
+        return "(invalid URL)"
+
+
+def fetch_failure(exc: Exception) -> str:
+    if isinstance(exc, subprocess.CalledProcessError):
+        stderr = exc.stderr or b""
+        if isinstance(stderr, bytes):
+            stderr = stderr.decode("utf-8", errors="replace")
+        if exc.returncode == 28:
+            return "timeout"
+        if exc.returncode == 22:
+            status = re.search(r"returned error:?\s*(\d{3})", str(stderr))
+            return f"HTTP error {status.group(1)}" if status else "HTTP error"
+        return f"fetch error (curl exit {exc.returncode})"
+    if isinstance(exc, (TimeoutError, subprocess.TimeoutExpired)):
+        return "timeout"
+    return f"fetch error ({type(exc).__name__})"
+
+
+def api_audit_bridges(text: str, items: dict[str, BridgeItem], now: datetime) -> list[str]:
+    ports: dict[str, dict] = {}
+    for port in json.loads(text):
+        number = str(port.get("port_number"))
+        if number in API_PORTS:
+            # A later duplicate without a valid date does not replace the parsed entry.
+            if number not in ports or DATE_RE.search(f"Date: {port.get('date')}"):
+                ports[number] = port
+    names = {spec["id"]: spec["short"] for spec in BRIDGES}
+    names["veterans"] = "Veterans International"
+    local = chicago_now(now)
+    hour = f"{local.date().isoformat()} {clock_ampm_tz(expected_hour(local))}"
+    lines = []
+    for number in sorted(API_PORTS):
+        bridge_id = API_PORTS[number]
+        label = f"- {number} {names[bridge_id]}:"
+        port = ports.get(number)
+        if port is None:
+            lines.append(f"{label} not in API response; newest none; current for {hour}: no")
+            continue
+        item = items.get(bridge_id)
+        times = ", ".join(
+            f"{audit_text(lane, 40)}={audit_text(time) or '(empty)'}" for lane, time in api_lane_times(port)
+        )
+        newest = item.newest if item else None
+        current = bool(item and not item.pending_only and stamp_is_current_hour(newest, now))
+        api_date = "missing" if port.get("date") is None else audit_text(port.get("date"))
+        lines.append(
+            f"{label} date={api_date}; update_time=[{times or 'none'}]; "
+            f"newest={audit_datetime(newest) if newest else 'none'}; "
+            f"current for {hour}: {'yes' if current else 'no'}"
+        )
+    return lines
+
+
+def fetch_items(
+    url: str, parse, now: datetime, audit: SourceAudit | None = None, is_api: bool = False
+) -> dict[str, BridgeItem]:
     """One try. A source that fails adds nothing, so RSS decides."""
+    parsing = False
+    if audit is not None:
+        audit.fetched_at = audit_now()
     try:
         done = subprocess.run(["curl", "-fsSL", "--max-time", "30", url], capture_output=True, check=True)
-        return parse(done.stdout.decode("utf-8"), now)
+        parsing = True
+        text = done.stdout.decode("utf-8")
+        found = parse(text, now)
     except Exception as exc:  # noqa: BLE001 - any bad answer means "no extra data"
         print(f"{url} not used: {type(exc).__name__}")
+        if audit is not None:
+            audit.outcome = f"parse error ({type(exc).__name__})" if parsing else fetch_failure(exc)
         return {}
+    if audit is not None:
+        audit.outcome = "ok"
+        if is_api:
+            try:
+                audit.bridges = api_audit_bridges(text, found, now)
+            except Exception as exc:  # noqa: BLE001 - auditing must not stop the alert
+                audit.bridges = [f"- CBP API bridge details unavailable ({type(exc).__name__})"]
+    return found
+
+
+def format_audit(audit: list[SourceAudit]) -> str:
+    lines = ["CBP API audit trail"]
+    for source in audit:
+        fetched = f"fetched {audit_datetime(source.fetched_at)}" if source.fetched_at else "fetched -"
+        lines.append(f"- {source.name}: {audit_url(source.url)} | {fetched} | {audit_text(source.outcome)}")
+    for source in audit:
+        lines.extend(source.bridges)
+    return "\n".join(lines) + "\n"
 
 
 def evaluate_late_report(
@@ -479,7 +609,10 @@ def format_late_report_alert(report: LateReport) -> tuple[str, str]:
         for bridge in current:
             stamp = clock_ampm_tz(bridge.stamp) if bridge.stamp else clock_ampm_tz(report.expected_hour)
             lines.append(f"- {bridge.name}: {stamp}")
-    return subject, "\n".join(lines) + "\n"
+    body = "\n".join(lines) + "\n"
+    if report.audit:
+        body += "\n" + format_audit(report.audit)
+    return subject, body
 
 
 def pending_keys(report: LateReport) -> list[str]:
@@ -511,6 +644,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cbp", default="", help="Path to the raw CBP Brownsville RSS XML.")
     parser.add_argument("--live-url", default="", help="The site's bwt-live.json, checked when RSS is late.")
     parser.add_argument("--api-url", default="", help="CBP's JSON API, checked when a bridge still looks late.")
+    parser.add_argument("--rss-fetched-at", default="", help="When the workflow downloaded the RSS feed (ISO datetime).")
+    parser.add_argument("--rss-outcome", default="", help="Result of the workflow's RSS download.")
     parser.add_argument("--now", default="", help="ISO datetime override for tests.")
     parser.add_argument("--state", default=os.environ.get("LATE_REPORT_STATE_PATH") or DEFAULT_STATE_PATH)
     parser.add_argument("--grace", type=int, default=POST_CLOSE_GRACE_MIN)
@@ -549,7 +684,25 @@ def main(argv: list[str] | None = None) -> int:
         return run_reminders(args.state, parse_now(args.now), send=args.send)
 
     xml = read(args.cbp) if args.cbp else ""
+    rss_audit = SourceAudit("RSS", CBP_FEED_URL, outcome="ok")
+    live_audit = SourceAudit("bwt-live.json", args.live_url or DEFAULT_LIVE_URL, outcome="not fetched")
+    api_audit = SourceAudit("CBP API", args.api_url or DEFAULT_API_URL, outcome="not fetched")
+    audit = [rss_audit, live_audit, api_audit]
+    try:
+        if args.rss_fetched_at:
+            rss_audit.fetched_at = parse_now(args.rss_fetched_at)
+        elif args.cbp and Path(args.cbp).is_file():
+            rss_audit.fetched_at = datetime.fromtimestamp(Path(args.cbp).stat().st_mtime, CHICAGO)
+    except (ValueError, OSError, OverflowError):
+        rss_audit.fetched_at = None
+    if args.rss_outcome:
+        rss_audit.outcome = args.rss_outcome
+
     if not xml.strip():
+        if not args.rss_outcome or args.rss_outcome == "ok":
+            rss_audit.outcome = "parse error (missing or empty feed)"
+        live_audit.outcome = api_audit.outcome = "not fetched because RSS unavailable"
+        print(format_audit(audit), end="")
         print("CBP feed missing or empty; log only, no late-report email.")
         write_out(alert="false", reason="fetch-failed", alert_subject="", alert_body="", late_keys="")
         return 0
@@ -557,16 +710,36 @@ def main(argv: list[str] | None = None) -> int:
     now = chicago_now(parse_now(args.now))
     state = load_state(args.state)
     others: dict[str, BridgeItem] = {}
-    report = evaluate_late_report(xml, now=now, grace_min=args.grace, already_sent=state.get("sent"))
-    for url, parse in ((args.live_url, live_bridge_items), (args.api_url, api_bridge_items)):
-        if not url or not report.late:
-            continue
-        found = fetch_items(url, parse, now)
-        others.update({b.bridge_id: found[b.bridge_id] for b in report.late if b.bridge_id in found})
-        report = evaluate_late_report(
-            xml, now=now, grace_min=args.grace, already_sent=state.get("sent"), other_items=others
-        )
-    subject, body = format_late_report_alert(report)
+    try:
+        if not parse_bridge_items(xml, now):
+            rss_audit.outcome = "parse error (no bridge items)"
+    except Exception as exc:  # noqa: BLE001 - record the failure, then keep the original behavior
+        rss_audit.outcome = f"parse error ({type(exc).__name__})"
+        live_audit.outcome = api_audit.outcome = "not fetched because RSS unavailable"
+        print(format_audit(audit), end="")
+        raise
+
+    try:
+        report = evaluate_late_report(xml, now=now, grace_min=args.grace, already_sent=state.get("sent"))
+        for url, parse, entry in (
+            (args.live_url, live_bridge_items, live_audit),
+            (args.api_url, api_bridge_items, api_audit),
+        ):
+            if not report.late:
+                entry.outcome = "not fetched because not needed"
+                continue
+            if not url:
+                entry.outcome = "not fetched (no URL configured)"
+                continue
+            found = fetch_items(url, parse, now, audit=entry, is_api=entry is api_audit)
+            others.update({b.bridge_id: found[b.bridge_id] for b in report.late if b.bridge_id in found})
+            report = evaluate_late_report(
+                xml, now=now, grace_min=args.grace, already_sent=state.get("sent"), other_items=others
+            )
+        report.audit = audit
+        subject, body = format_late_report_alert(report)
+    finally:
+        print(format_audit(audit), end="")
     keys = pending_keys(report)
 
     for bridge in report.bridges:

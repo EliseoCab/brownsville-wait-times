@@ -53,17 +53,38 @@ jobs:
 
       - name: Fetch CBP raw Brownsville RSS
         id: fetch
+        shell: bash
         env:
           CBP_URL: "https://bwt.cbp.gov/api/bwtRss/HTML/44,43/42,45,44,43/42,45,43"
         run: |
           set -euo pipefail
-          if curl -fsSL --retry 2 --retry-delay 2 --max-time 30 "$CBP_URL" -o /tmp/cbp.xml \
-            && grep -q "<item>" /tmp/cbp.xml; then
-            echo "ok=true" >> "$GITHUB_OUTPUT"
+          rss_fetched_at="$(TZ=America/Chicago date '+%Y-%m-%dT%H:%M:%S%z')"
+          rss_rc=0
+          rss_http="$(curl -fsSL --retry 2 --retry-delay 2 --max-time 30 "$CBP_URL" -o /tmp/cbp.xml -w '%{http_code}')" || rss_rc=$?
+          if [ "$rss_rc" -eq 0 ] && grep -q "<item>" /tmp/cbp.xml; then
+            rss_ok=true
+            rss_outcome="ok"
           else
             echo "CBP raw feed fetch failed; log only, no late-report email."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
+            rss_ok=false
+            if [ "$rss_rc" -eq 0 ]; then
+              rss_outcome="parse error (no RSS items)"
+            elif [ "$rss_rc" -eq 28 ]; then
+              rss_outcome="timeout"
+            elif [ "$rss_rc" -eq 22 ]; then
+              rss_outcome="HTTP error"
+              if [[ "$rss_http" =~ ^[0-9]{3}$ ]]; then
+                rss_outcome="HTTP error $rss_http"
+              fi
+            else
+              rss_outcome="fetch error (curl exit $rss_rc)"
+            fi
           fi
+          {
+            echo "ok=$rss_ok"
+            echo "fetched_at=$rss_fetched_at"
+            echo "outcome=$rss_outcome"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Evaluate CBP report freshness
         id: check
@@ -71,11 +92,28 @@ jobs:
         env:
           LATE_REPORT_STATE_PATH: .late-cbp-report-state.json
           LATE_REPORT_ALERT_RENEWED_ON: ${{ vars.LATE_REPORT_ALERT_RENEWED_ON }}
+          RSS_FETCHED_AT: ${{ steps.fetch.outputs.fetched_at }}
+          RSS_OUTCOME: ${{ steps.fetch.outputs.outcome }}
         run: |
           set -euo pipefail
           python3 scripts/late_cbp_report.py --cbp /tmp/cbp.xml --state "$LATE_REPORT_STATE_PATH" \
             --live-url https://brownsvillewaittimes.com/data/bwt-live.json \
-            --api-url https://bwt.cbp.gov/api/bwtnew
+            --api-url https://bwt.cbp.gov/api/bwtnew \
+            --rss-fetched-at "$RSS_FETCHED_AT" \
+            --rss-outcome "$RSS_OUTCOME"
+
+      - name: Log audit trail for failed RSS fetch
+        if: steps.fetch.outputs.ok == 'false'
+        env:
+          RSS_FETCHED_AT: ${{ steps.fetch.outputs.fetched_at }}
+          RSS_OUTCOME: ${{ steps.fetch.outputs.outcome }}
+        run: |
+          set -euo pipefail
+          GITHUB_OUTPUT="" python3 scripts/late_cbp_report.py \
+            --live-url https://brownsvillewaittimes.com/data/bwt-live.json \
+            --api-url https://bwt.cbp.gov/api/bwtnew \
+            --rss-fetched-at "$RSS_FETCHED_AT" \
+            --rss-outcome "$RSS_OUTCOME"
 
       - name: Send late CBP report email
         id: send

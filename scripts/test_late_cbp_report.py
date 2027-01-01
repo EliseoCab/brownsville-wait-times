@@ -879,5 +879,218 @@ class ReminderStateTests(unittest.TestCase):
             self.assertEqual(state["reminders"]["sent"], ["14d"])
 
 
+class AuditTrailTests(unittest.TestCase):
+    """Every run records what each source, especially CBP's JSON API, returned."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def run_audit(self, xml=None, api=None, live="fixture", extra=None, missing=False):
+        old = four_bridges(bm=OLD_1PM, gw=OLD_1PM, va=OLD_1PM, li=FRESH_2PM)
+        xml = old if xml is None else xml
+        if live == "fixture":
+            live = json.dumps({"bridges": {}, "rss": xml})
+        answers = {
+            late.DEFAULT_LIVE_URL: live,
+            late.DEFAULT_API_URL: api if api is not None else api_json(bm="1:00 pm"),
+        }
+        self.calls = []
+
+        def fake_curl(cmd, **_kwargs):
+            self.calls.append(cmd)
+            answer = answers[cmd[-1]]
+            if isinstance(answer, Exception):
+                raise answer
+            return unittest.mock.Mock(stdout=answer.encode("utf-8"))
+
+        path = self.root / "cbp.xml"
+        if not missing:
+            path.write_text(xml, encoding="utf-8")
+        else:
+            path.unlink(missing_ok=True)
+        log = io.StringIO()
+        ticks = iter(
+            [
+                datetime(2026, 12, 30, 20, 15, 3, tzinfo=timezone.utc),
+                datetime(2026, 12, 30, 20, 15, 4, tzinfo=timezone.utc),
+            ]
+        )
+        env = {
+            "GITHUB_OUTPUT": "",
+            "LATE_REPORT_ALERT_RENEWED_ON": "2026-12-29",
+            "LATE_REPORT_ALERT_ENABLED": "true",
+            "ALERT_SMTP_PASSWORD": "fixture-smtp-secret",
+            "LATE_REPORT_ALERT_TO": "first@example.com,second@example.com",
+        }
+        captured = []
+        original = late.format_late_report_alert
+
+        def capture(report):
+            captured.append(report)
+            return original(report)
+
+        with (
+            patch.dict(os.environ, env),
+            patch.object(late.subprocess, "run", side_effect=fake_curl),
+            patch("socket.socket", side_effect=AssertionError("network is blocked in tests")),
+            patch.object(late, "audit_now", side_effect=lambda: next(ticks)),
+            patch.object(late, "format_late_report_alert", side_effect=capture),
+            patch.object(late, "deliver", return_value=0) as deliver,
+            patch("sys.stdout", log),
+        ):
+            rc = late.main(
+                [
+                    "--cbp", str(path),
+                    "--now", "2026-12-30T14:15:00-06:00",
+                    "--state", str(self.root / "state.json"),
+                    "--live-url", late.DEFAULT_LIVE_URL,
+                    "--api-url", late.DEFAULT_API_URL,
+                    "--rss-fetched-at", "2026-12-30T20:15:01+0000",
+                    "--rss-outcome", "ok" if not missing else "HTTP error 503",
+                ] + (extra or [])
+            )
+            self.deliveries = list(deliver.call_args_list)
+        self.assertEqual(rc, 0)
+        self.log = log.getvalue()
+        self.report = captured[0] if captured else None
+        return original(self.report) if self.report else ("", "")
+
+    def test_audit_lists_api_outcome_and_each_bridges_newest_stamp(self):
+        # Regression: an alert gave no record of what CBP's API returned for each bridge.
+        ports = json.loads(api_json(date="12/30/2026", bm="1:00 pm", va="1:00 pm", gw="2:00 pm"))
+        bm = ports[1]
+        bm["pedestrian_lanes"] = {
+            "standard_lanes": {"delay_minutes": "0", "update_time": "At 1:05 pm CST"},
+            "ready_lanes": {"delay_minutes": "", "update_time": "At 2:00 pm CST"},
+        }
+        xml = four_bridges(bm=OLD_1PM, gw=OLD_1PM, va=OLD_1PM, li=OLD_1PM, date="12/30/2026")
+        _subject, body = self.run_audit(xml=xml, api=json.dumps(ports))
+        self.assertIn("\n\nCBP API audit trail\n- RSS:", body)
+        lines = body.split("CBP API audit trail\n", 1)[1].splitlines()
+        self.assertEqual(len(lines), 7)
+        self.assertEqual(
+            lines[:3],
+            [
+                f"- RSS: {late.CBP_FEED_URL} | fetched 2026-12-30 2:15:01 PM CST | ok",
+                "- bwt-live.json: https://brownsvillewaittimes.com/data/bwt-live.json | fetched 2026-12-30 2:15:03 PM CST | ok",
+                "- CBP API: https://bwt.cbp.gov/api/bwtnew | fetched 2026-12-30 2:15:04 PM CST | ok",
+            ],
+        )
+        self.assertEqual(
+            lines[3],
+            "- 535501 B&M: date=12/30/2026; update_time=[passenger standard=At 1:00 pm CST, "
+            "pedestrian standard=At 1:05 pm CST]; newest=2026-12-30 1:05:00 PM CST; "
+            "current for 2026-12-30 2:00 PM CST: no",
+        )
+        self.assertIn("- 535502 Veterans International:", lines[4])
+        self.assertIn("newest=2026-12-30 1:00:00 PM CST", lines[4])
+        self.assertEqual(
+            lines[5],
+            "- 535503 Los Indios: not in API response; newest none; current for 2026-12-30 2:00 PM CST: no",
+        )
+        self.assertIn("- 535504 Gateway:", lines[6])
+        self.assertTrue(lines[6].endswith("newest=2026-12-30 2:00:00 PM CST; current for 2026-12-30 2:00 PM CST: yes"))
+        self.assertIn("CBP API audit trail\n" + "\n".join(lines) + "\n", self.log)
+
+    def test_api_failure_is_recorded_once_and_alert_still_sends(self):
+        # Regression: a failed API call either lost its error details or stopped the late alert.
+        cases = [
+            (
+                late.subprocess.CalledProcessError(
+                    22, "curl", stderr=b"curl: (22) The requested URL returned error: 503 fixture-private-detail"
+                ),
+                "HTTP error 503",
+            ),
+            (late.subprocess.CalledProcessError(28, "curl"), "timeout"),
+            ("<html>bad response</html>", "parse error (JSONDecodeError)"),
+        ]
+        xml = four_bridges(bm=OLD_1PM, date="12/30/2026")
+        for error, outcome in cases:
+            with self.subTest(outcome=outcome):
+                (self.root / "state.json").unlink(missing_ok=True)
+                subject, body = self.run_audit(xml=xml, api=error, extra=["--send"])
+                self.assertEqual(subject, "BWT: CBP wait-time report not updated for 2:00 PM")
+                self.assertIn(
+                    f"- CBP API: https://bwt.cbp.gov/api/bwtnew | fetched 2026-12-30 2:15:04 PM CST | {outcome}\n",
+                    body,
+                )
+                api_calls = [cmd for cmd in self.calls if cmd[-1] == late.DEFAULT_API_URL]
+                self.assertEqual(api_calls, [["curl", "-fsSL", "--max-time", "30", late.DEFAULT_API_URL]])
+                self.assertEqual(len(self.deliveries), 1)
+                self.assertIn(outcome, self.log)
+                for private in ("fixture-private-detail", "fixture-smtp-secret", "first@example.com", "second@example.com"):
+                    self.assertNotIn(private, body)
+                    self.assertNotIn(private, self.log)
+
+    def test_audit_does_not_change_email_subject_or_recipients(self):
+        # Regression: adding the audit trail changed the alert subject or who received it.
+        xml = four_bridges(bm=OLD_1PM, date="12/30/2026")
+        subject, body = self.run_audit(
+            xml=xml, api=api_json(date="12/30/2026", bm="1:00 pm"), extra=["--send"]
+        )
+        self.assertEqual(subject, "BWT: CBP wait-time report not updated for 2:00 PM")
+        self.assertTrue(body.startswith("Checked at 2:15 PM CST.\n\nCBP's raw wait-time report has not posted"))
+        self.assertEqual(len(self.deliveries), 1)
+        call = self.deliveries[0]
+        self.assertEqual(call.args, (subject, body, ["first@example.com", "second@example.com"]))
+        self.assertEqual(call.kwargs, {"bcc_list": []})
+
+    def test_runs_without_email_log_why_api_was_not_fetched(self):
+        # Regression: a current RSS feed left no Actions log entry explaining that the API was skipped.
+        self.run_audit(xml=four_bridges(date="12/30/2026"))
+        self.assertEqual(self.calls, [])
+        self.assertIn(
+            "- CBP API: https://bwt.cbp.gov/api/bwtnew | fetched - | not fetched because not needed",
+            self.log,
+        )
+        self.run_audit(xml=four_bridges(bm=OLD_1PM, date="12/30/2026"), live=json.dumps({"rss": four_bridges(date="12/30/2026")}))
+        self.assertEqual([cmd[-1] for cmd in self.calls], [late.DEFAULT_LIVE_URL])
+        self.assertIn("bwt.cbp.gov/api/bwtnew | fetched - | not fetched because not needed", self.log)
+
+        self.run_audit(missing=True)
+        self.assertEqual(self.calls, [])
+        self.assertIn(f"- RSS: {late.CBP_FEED_URL} | fetched 2026-12-30 2:15:01 PM CST | HTTP error 503", self.log)
+        self.assertIn("not fetched because RSS unavailable", self.log)
+
+    def test_workflow_records_rss_fetch_time_and_failure(self):
+        # Regression: RSS is downloaded by the workflow, so its actual time and error must reach the audit.
+        import subprocess
+        import textwrap
+
+        workflow = (ROOT / ".github/workflows/check-cbp-late-report.yml").read_text(encoding="utf-8")
+        block = workflow.split("      - name: Fetch CBP raw Brownsville RSS\n", 1)[1]
+        block = block.split("      - name: Evaluate CBP report freshness\n", 1)[0]
+        script = textwrap.dedent(block.split("        run: |\n", 1)[1]).replace("/tmp/cbp.xml", str(self.root / "rss.xml"))
+        fake = r'''curl() {
+  while [ "$#" -gt 0 ]; do
+    if [ "$1" = "-o" ]; then out="$2"; shift; fi
+    shift
+  done
+  printf '<rss><item>fixture</item></rss>' > "$out"
+  printf '%s' "$FAKE_HTTP"
+  return "$FAKE_RC"
+}
+date() { printf '2026-12-30T14:15:01-0600\n'; }
+'''
+        for rc, http, ok, outcome in (
+            ("0", "200", "true", "ok"),
+            ("22", "503", "false", "HTTP error 503"),
+            ("28", "000", "false", "timeout"),
+        ):
+            with self.subTest(outcome=outcome):
+                output = self.root / "github-output"
+                output.write_text("", encoding="utf-8")
+                env = dict(os.environ, GITHUB_OUTPUT=str(output), CBP_URL=late.CBP_FEED_URL, FAKE_RC=rc, FAKE_HTTP=http)
+                subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", fake + script], env=env, check=True, capture_output=True)
+                self.assertEqual(
+                    output.read_text(encoding="utf-8").splitlines(),
+                    [f"ok={ok}", "fetched_at=2026-12-30T14:15:01-0600", f"outcome={outcome}"],
+                )
+        self.assertIn('--rss-fetched-at "$RSS_FETCHED_AT"', workflow)
+        self.assertIn("Log audit trail for failed RSS fetch", workflow)
+
+
 if __name__ == "__main__":
     unittest.main()
