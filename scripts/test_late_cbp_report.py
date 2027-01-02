@@ -558,9 +558,13 @@ class WorkflowGuardTests(unittest.TestCase):
         self.assertIn('print("Late-report recipients:", len(recipients))', text)
         self.assertNotIn('", ".join(recipients)', text)
 
-    def test_bwt_updater_schedule_file_was_not_given_a_15_minute_cron(self):
-        text = (ROOT / "cloudflare/updater/wrangler.toml").read_text(encoding="utf-8")
-        self.assertNotIn("15 * * * *", text)
+    def test_late_report_cron_is_not_moved_into_bwt_updater(self):
+        # Regression: the alert is merged into bwt-updater, or its own :15 cron is lost when the updater's changes.
+        updater = (ROOT / "cloudflare/updater/wrangler.toml").read_text(encoding="utf-8")
+        self.assertIn('\ncrons = ["0,5,10,15,20,30,45 * * * *"]\n', updater)
+        self.assertNotIn("late-report", updater)
+        alert = (ROOT / "cloudflare/late-report/wrangler.toml").read_text(encoding="utf-8")
+        self.assertIn('\ncrons = ["15 * * * *"]\n', alert)
 
     def test_backup_proxy_worker_was_not_edited_for_this_alert(self):
         text = (ROOT / "worker/wrangler.toml").read_text(encoding="utf-8")

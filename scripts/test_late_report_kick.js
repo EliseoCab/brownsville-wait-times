@@ -23,7 +23,7 @@ import {
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("late-report cron", () => {
-  it("fires only at minute 15 so bwt-updater's 30-minute writes stay unchanged", () => {
+  it("fires only at minute 15", () => {
     assert.equal(LATE_REPORT_CRON, "15 * * * *");
     assert.equal(isLateReportCron("15 * * * *"), true);
     assert.equal(isLateReportCron("*/30 * * * *"), false);
@@ -93,9 +93,10 @@ describe("kickLateReportWorkflow", () => {
 });
 
 describe("live workers stay isolated", () => {
-  it("does not add a :15 cron to bwt-updater", () => {
+  it("does not add the late-report check to bwt-updater, whose one cron is its own", () => {
     const toml = readFileSync(join(ROOT, "cloudflare/updater/wrangler.toml"), "utf8");
-    assert.doesNotMatch(toml, /15 \* \* \* \*/);
+    assert.deepEqual(toml.match(/^crons\s*=.*$/gm), ['crons = ["0,5,10,15,20,30,45 * * * *"]']);
+    assert.doesNotMatch(toml, /late-report/);
   });
 
   it("does not change the backup brownsville-bwt worker schedule file for this alert", () => {

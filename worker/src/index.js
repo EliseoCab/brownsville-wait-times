@@ -1,7 +1,7 @@
 /**
- * Brownsville wait times — CBP RSS edge proxy + @DFOLaredo X posts API
+ * Brownsville wait times — CBP feed edge proxy (JSON + RSS) + @DFOLaredo X posts API
  *
- * Deploy:  cd worker && npx wrangler deploy
+ * Deploy:  cd worker && npx wrangler deploy --var CBP_API_FALLBACK:1
  * Secret:  npx wrangler secret put X_BEARER_TOKEN
  * Cron:    every 5 min, plus :15/:30/:45, warms cache
  *
@@ -9,6 +9,7 @@
  */
 
 import { NORTHBOUND_ANCHORS, northboundIntoUs } from "./northbound.js";
+import { fetchApi, mergeFeeds } from "../../cloudflare/shared/live.js";
 
 const CBP_URL =
   "https://bwt.cbp.gov/api/bwtRss/HTML/44,43/42,45,44,43/42,45,43";
@@ -22,6 +23,9 @@ const CACHE_TTL_SECONDS = 120;
 /** Keep a longer copy in the Cache API so we can serve it if CBP is down. */
 const STALE_TTL_SECONDS = 1800;
 const ALL_CACHE_TTL_SECONDS = 180; // 3 min for national feed
+/** Homepage visitors wait at most 8 s for this Worker, so a slow CBP JSON must give way to RSS before that. */
+const API_TIMEOUT_VISITOR_MS = 5000;
+const API_TIMEOUT_CRON_MS = 15000;
 const X_ATTEMPT_KEY = "https://brownsville-bwt.internal/x/dfolaredo-attempt.json";
 const X_REFRESH_MS = 30 * 60 * 1000;
 const X_CACHE_TTL_SECONDS = 30 * 24 * 60 * 60; // Retain the last good posts
@@ -202,7 +206,7 @@ function jsonResponse(request, obj, status, maxAge) {
   });
 }
 
-async function fetchCbpFeed() {
+async function fetchCbpRss() {
   const res = await fetch(CBP_URL, {
     headers: {
       Accept: "application/xml, text/xml, */*",
@@ -218,6 +222,29 @@ async function fetchCbpFeed() {
     throw new Error("CBP feed missing <item> entries");
   }
   return text;
+}
+
+/** The updater's last saved reports, or null. This Worker keeps working without them. */
+async function savedReports(env) {
+  try {
+    return await env.BWT_KV.get("bwt-live.json");
+  } catch (_) {
+    return null;
+  }
+}
+
+/** Brownsville RSS with the newest report per bridge, chosen by the same code as the bwt-updater Worker. */
+async function fetchCbpFeed(env, apiTimeoutMs) {
+  const now = Date.now();
+  let rssError = null;
+  const [rss, api, previous] = await Promise.all([
+    fetchCbpRss().catch(function (err) { rssError = err; return null; }),
+    fetchApi(env, now, apiTimeoutMs),
+    savedReports(env),
+  ]);
+  // Both feeds down: let the caller serve its last good copy.
+  if (rssError && !Object.keys(api.items || {}).length) throw rssError;
+  return mergeFeeds(rss, api.items, previous, now).rss;
 }
 
 async function fetchCbpAllFeed() {
@@ -333,14 +360,14 @@ function cacheAgeSeconds(response) {
   return Number.isFinite(ms) ? ms / 1000 : Number.POSITIVE_INFINITY;
 }
 
-async function cachedFeed(request, ctx) {
+async function cachedFeed(request, env, ctx) {
   const hit = await matchCachedFeed();
   if (hit && cacheAgeSeconds(hit) < CACHE_TTL_SECONDS) {
     return withSource(request, hit, "cache", CACHE_TTL_SECONDS);
   }
 
   try {
-    const text = await fetchCbpFeed();
+    const text = await fetchCbpFeed(env, API_TIMEOUT_VISITOR_MS);
     if (ctx && ctx.waitUntil) {
       ctx.waitUntil(putCachedFeed(text, "cbp-live"));
     } else {
@@ -830,12 +857,12 @@ export default {
         }
       }
 
-      // Default: CBP Brownsville RSS (existing behavior for FEED_PROXY_URL root)
+      // Default, including /bwt.xml: Brownsville feed (existing behavior for FEED_PROXY_URL root)
       if (fresh) {
         const rate = await enforceRateLimit(request, "feedFresh");
         if (rate instanceof Response) return rate;
         try {
-          const text = await fetchCbpFeed();
+          const text = await fetchCbpFeed(env, API_TIMEOUT_VISITOR_MS);
           ctx.waitUntil(putCachedFeed(text, "cbp-live-fresh"));
           return withRateHeaders(xmlResponse(request, text, "cbp-live-fresh", 0), rate);
         } catch (freshErr) {
@@ -849,7 +876,7 @@ export default {
 
       const rate = await enforceRateLimit(request, "feed");
       if (rate instanceof Response) return rate;
-      return withRateHeaders(await cachedFeed(request, ctx), rate);
+      return withRateHeaders(await cachedFeed(request, env, ctx), rate);
     } catch (err) {
       const stale = await matchCachedFeed();
       if (stale) {
@@ -867,7 +894,7 @@ export default {
     ctx.waitUntil(
       (async function () {
         try {
-          const text = await fetchCbpFeed();
+          const text = await fetchCbpFeed(env, API_TIMEOUT_CRON_MS);
           await putCachedFeed(text, "cbp-cron");
         } catch (_) {
           // Keep the last good cache if CBP blips during cron.

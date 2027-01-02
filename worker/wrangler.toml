@@ -5,7 +5,8 @@
 #   1. Create a free Cloudflare account: https://dash.cloudflare.com/sign-up
 #   2. cd worker && npm install
 #   3. npx wrangler login
-#   4. npx wrangler deploy
+#   4. npx wrangler deploy --var CBP_API_FALLBACK:1
+#      (without --var, CBP's JSON is off and only the RSS is read)
 #   5. Copy the workers.dev URL into index.html → FEED_PROXY_URL
 #      (all-ports/ uses the same host + GET /all)
 
@@ -17,6 +18,11 @@ compatibility_date = "2025-08-01"
 # All four triggers run the same scheduled refreshes.
 [triggers]
 crons = ["*/5 * * * *", "15 * * * *", "30 * * * *", "45 * * * *"]
+
+# Read only: the updater's last good report per bridge (bwt-live.json), used when CBP's times cannot be trusted.
+[[kv_namespaces]]
+binding = "BWT_KV"
+id = "3340bf5abb4843bc9de1b63617586b97"  # bwt-data
 
 [[d1_databases]]
 binding = "DB"

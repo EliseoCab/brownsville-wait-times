@@ -45,7 +45,7 @@ Full steps: **[worker/README.md](worker/README.md)**
 cd worker
 npm install
 npx wrangler login
-npx wrangler deploy
+npx wrangler deploy --var CBP_API_FALLBACK:1
 ```
 
 Then set the printed `*.workers.dev` URL in `index.html`:

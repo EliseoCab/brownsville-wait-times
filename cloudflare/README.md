@@ -23,20 +23,26 @@ If KV is empty or fails, every path falls back to the static copy staged at depl
 | Pages Function | `functions/_middleware.js` | `.github/workflows/deploy-cloudflare.yml` on every push to main |
 | Shared baker | `cloudflare/shared/bake.js` (JS port of `scripts/bake_static_waits.py`) | bundled into both |
 | Static site | `_site/` from `scripts/stage-site.sh` (+ `_headers`) | same workflow |
-| Updater Worker | `cloudflare/updater/` | by hand only; see its `wrangler.toml` first |
+| Newest report per bridge | `cloudflare/shared/live.js` (CBP JSON + RSS) | bundled into the updater and the live-wait proxy |
+| Updater Worker | `cloudflare/updater/` | by hand only; cron `0,5,10,15,20,30,45 * * * *` from its `wrangler.toml` |
 | Late CBP report alert | `cloudflare/late-report/` | by hand only; cron at :15, does not write site KV |
-| Live-wait proxy | `worker/` (`brownsville-bwt`) | separate, unchanged |
+| Live-wait proxy | `worker/` (`brownsville-bwt`) | by hand only; reads KV, never writes it |
 
 KV keys written by the updater: `bwt.xml`, `fields` (JSON of the six baked markers),
-`bwt-live.json`, `api-hour`, `bwt-all.xml`, `last-fetch`, `last-run` (JSON log of the latest cron run).
+`bwt-live.json`, `bwt-all.xml`, `last-fetch`, `last-run` (JSON log of the latest cron run). `fields` and
+`bwt-live.json` are written only when a bridge's report changed. An old `api-hour` key is no longer used.
 
 `bwt-live.json` holds the newest report per bridge: `bridges` (waits, report time, source `rss` or `api`)
 and `rss` (the same data as one RSS feed, which the homepage reads and `fields` is baked from).
 
-**CBP JSON fallback (off by default).** With the updater variable `CBP_API_FALLBACK=1`, a run at :15 or later
-fetches `https://bwt.cbp.gov/api/bwtnew` if an open bridge's RSS report is from an earlier hour. Once that JSON has
-this hour's report for every late bridge, `api-hour` stops more fetches until the next hour. Turn it on
-when deploying: `npx wrangler deploy --var CBP_API_FALLBACK:1`. Without it, `bwt-live.json` is RSS only.
+**CBP JSON first (off by default).** With the variable `CBP_API_FALLBACK=1`, the updater and the live-wait proxy
+fetch `https://bwt.cbp.gov/api/bwtnew` every time and use, per bridge, the newer of that JSON and the RSS (the JSON
+if both have the same hour). If the JSON fails, takes too long or is not valid, the RSS is used. Turn it on when
+deploying each Worker: `npx wrangler@4 deploy --var CBP_API_FALLBACK:1`. Without `--var`, both use RSS only.
+
+**Report times.** CBP often posts up to an hour early ("At 9:00 am" at 8:15), and that is accepted. A time further
+ahead is treated as a typo: the report is ignored and the bridge keeps its last good one from `bwt-live.json`. If
+none is saved, the bridge shows "Update Pending". This check is always on.
 
 ## History
 
@@ -58,8 +64,8 @@ Without them the workflow runs the tests and skips the deploy with a warning.
 `cloudflare/late-report/` is a separate cron Worker (`bwt-late-report`). At
 minute 15 it `workflow_dispatch`es `.github/workflows/check-cbp-late-report.yml`.
 That Action reads CBP's raw Brownsville RSS. If a bridge looks late, it also
-checks `bwt-live.json` and then CBP's JSON, because the updater has not run
-since :00. If the bridge is late in all of them and
+checks `bwt-live.json` and then CBP's JSON, because the updater may not have
+saved the newest report yet. If the bridge is late in all of them and
 `LATE_REPORT_ALERT_ENABLED` is true, it emails the addresses in
 the repository secret `LATE_REPORT_ALERT_TO` (comma-separated).
 When that secret is blank, the alert goes to the testing Gmail address.
