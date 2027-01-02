@@ -41,7 +41,6 @@ import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
 
 from bwt_rss import (
     BRIDGES,
@@ -418,20 +417,25 @@ def audit_datetime(dt: datetime) -> str:
     )
 
 
+AUDIT_LINK_RE = re.compile(
+    r"""(?:\b[a-z][a-z0-9+.-]*://|(?<!:)//|\bwww\.)[^\s;<>"']*""",
+    re.IGNORECASE,
+)
+
+
+def without_audit_links(text: str) -> str:
+    cleaned, count = AUDIT_LINK_RE.subn("", text)
+    if not count:
+        return text
+    return re.sub(r"[ \t]+", " ", cleaned).strip()
+
+
 def audit_text(value, limit: int = 120) -> str:
     """One safe line from external data."""
     text = "".join(ch if ch.isprintable() else " " for ch in str(value))
     text = re.sub(r"\s+", " ", text).strip().replace("BWTALERT", "BWT_ALERT")
+    text = without_audit_links(text)
     return text if len(text) <= limit else text[: limit - 3] + "..."
-
-
-def audit_url(url: str) -> str:
-    try:
-        parts = urlsplit(url)
-        host = parts.netloc.rsplit("@", 1)[-1]
-        return audit_text(urlunsplit((parts.scheme, host, parts.path, "", "")), 300)
-    except ValueError:
-        return "(invalid URL)"
 
 
 def fetch_failure(exc: Exception) -> str:
@@ -530,10 +534,10 @@ def format_audit(audit: list[SourceAudit]) -> str:
     lines = ["CBP API audit trail"]
     for source in audit:
         fetched = f"fetched {audit_datetime(source.fetched_at)}" if source.fetched_at else "fetched -"
-        lines.append(f"- {source.name}: {audit_url(source.url)} | {fetched} | {audit_text(source.outcome)}")
+        lines.append(f"- {source.name}: {fetched} | {audit_text(source.outcome)}")
     for source in audit:
         lines.extend(source.bridges)
-    return "\n".join(lines) + "\n"
+    return "\n".join(without_audit_links(line) for line in lines) + "\n"
 
 
 def evaluate_late_report(
