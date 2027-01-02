@@ -236,6 +236,71 @@ class EmailCopyTests(unittest.TestCase):
         report = late.evaluate_late_report(four_bridges(), now=AT_215)
         self.assertEqual(late.format_late_report_alert(report), ("", ""))
 
+    def test_alert_lists_closed_and_post_close_grace_bridges_after_current(self):
+        """Regression: closed bridges were omitted from the alert email body."""
+        now = chicago(2027, 1, 2, 0, 15)
+        xml = feed(
+            item(BM, "24 hrs/day", "01/02/2027", "General Lanes: At 12:00 am CST 10 min delay 1 lane(s) open"),
+            item(GW, "24 hrs/day", "01/01/2027", FRESH_11PM),
+            item(VA, "6 am-Midnight", "01/01/2027", FRESH_11PM),
+            item(LI, "6 am-10 pm", "01/01/2027", FRESH_9PM),
+        )
+        report = late.evaluate_late_report(xml, now=now)
+        report.audit = [late.SourceAudit(name="CBP RSS", url=late.CBP_FEED_URL, fetched_at=now, outcome="ok")]
+        _subject, body = late.format_late_report_alert(report)
+        self.assertEqual(
+            body,
+            "Checked at 12:15 AM CST.\n"
+            "\n"
+            "CBP's raw wait-time report has not posted the 12:00 AM update for these bridges:\n"
+            "\n"
+            "- Gateway: latest report is 11:00 PM CST\n"
+            "\n"
+            "These bridges are current:\n"
+            "\n"
+            "- B&M: 12:00 AM CST\n"
+            "\n"
+            "These bridges are closed:\n"
+            "\n"
+            "- Veterans: closed (post-close grace)\n"
+            "- Los Indios: closed (outside operating hours)\n"
+            "\n" + late.format_audit(report.audit),
+        )
+
+        now = chicago(2027, 1, 2, 1, 15)
+        xml = four_bridges(
+            bm="General Lanes: At 12:00 am CST 10 min delay 1 lane(s) open",
+            gw="General Lanes: At 12:00 am CST 10 min delay 1 lane(s) open",
+            date="01/02/2027",
+        )
+        report = late.evaluate_late_report(
+            xml, now=now, already_sent=[late.missed_hour_key("bm", now)]
+        )
+        _subject, body = late.format_late_report_alert(report)
+        self.assertEqual(
+            body,
+            "Checked at 1:15 AM CST.\n"
+            "\n"
+            "CBP's raw wait-time report has not posted the 1:00 AM update for these bridges:\n"
+            "\n"
+            "- Gateway: latest report is 12:00 AM CST\n"
+            "\n"
+            "These bridges are closed:\n"
+            "\n"
+            "- Veterans: closed (outside operating hours)\n"
+            "- Los Indios: closed (outside operating hours)\n",
+        )
+
+    def test_alert_omits_closed_section_when_no_bridges_are_closed(self):
+        """Regression: an empty closed section, or one listing already-notified bridges."""
+        xml = four_bridges(bm=OLD_1PM, gw=OLD_1PM)
+        report = late.evaluate_late_report(
+            xml, now=AT_215, already_sent=[late.missed_hour_key("bm", AT_215)]
+        )
+        _subject, body = late.format_late_report_alert(report)
+        self.assertNotIn("These bridges are closed:", body)
+        self.assertNotIn("B&M", body)
+        self.assertIn("- Gateway: latest report is 1:00 PM CST", body)
 
 class DedupAndRecipientTests(unittest.TestCase):
     def test_second_notice_for_same_bridge_and_missed_hour_is_suppressed(self):
