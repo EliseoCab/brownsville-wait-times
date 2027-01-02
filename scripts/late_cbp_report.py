@@ -628,6 +628,14 @@ def format_late_report_alert(report: LateReport) -> tuple[str, str]:
         for bridge in current:
             stamp = clock_ampm_tz(bridge.stamp) if bridge.stamp else clock_ampm_tz(report.expected_hour)
             lines.append(f"- {bridge.name}: {stamp}")
+    closed = [
+        bridge for bridge in report.bridges
+        if bridge.skipped and bridge.skip_reason in ("outside operating hours", "post-close grace")
+    ]
+    if closed:
+        lines.extend(["", "These bridges are closed:", ""])
+        for bridge in closed:
+            lines.append(f"- {bridge.name}: closed ({bridge.skip_reason})")
     body = "\n".join(lines) + "\n"
     if report.audit:
         body += "\n" + format_audit(report.audit)
