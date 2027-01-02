@@ -247,7 +247,7 @@ html[lang="es"] .hero h1 { white-space: normal; }
   font-size: clamp(1rem, 2vw, 1.125rem);
   color: rgba(226, 232, 240, 0.9);
   max-width: none;
-  margin-bottom: 1.75rem;
+  margin-bottom: 0;
   font-weight: 400;
 }
 .hero-actions {
