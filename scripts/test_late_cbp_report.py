@@ -973,9 +973,9 @@ class AuditTrailTests(unittest.TestCase):
         self.assertEqual(
             lines[:3],
             [
-                f"- RSS: {late.CBP_FEED_URL} | fetched 2026-12-30 2:15:01 PM CST | ok",
-                "- bwt-live.json: https://brownsvillewaittimes.com/data/bwt-live.json | fetched 2026-12-30 2:15:03 PM CST | ok",
-                "- CBP API: https://bwt.cbp.gov/api/bwtnew | fetched 2026-12-30 2:15:04 PM CST | ok",
+                "- RSS: fetched 2026-12-30 2:15:01 PM CST | ok",
+                "- bwt-live.json: fetched 2026-12-30 2:15:03 PM CST | ok",
+                "- CBP API: fetched 2026-12-30 2:15:04 PM CST | ok",
             ],
         )
         self.assertEqual(
@@ -993,6 +993,39 @@ class AuditTrailTests(unittest.TestCase):
         self.assertIn("- 535504 Gateway:", lines[6])
         self.assertTrue(lines[6].endswith("newest=2026-12-30 2:00:00 PM CST; API current for 2026-12-30 2:00 PM CST: yes"))
         self.assertIn("CBP API audit trail\n" + "\n".join(lines) + "\n", self.log)
+
+    def test_audit_email_and_log_contain_no_links(self):
+        # Regression: the late-report email and workflow log showed URLs in the audit trail.
+        ports = json.loads(api_json(date="12/30/2026", bm="1:00 pm"))
+        bm = next(port for port in ports if port["port_number"] == "535501")
+        bm["passenger_vehicle_lanes"]["standard_lanes"]["update_time"] = (
+            "At 1:00 pm CST https://example.test/lane,1,2"
+        )
+        bm["passenger_vehicle_lanes"]["ready_lanes"] = {
+            "delay_minutes": "5", "update_time": "HTTPS://example.test/ready www.example.test/wait"
+        }
+        xml = four_bridges(bm=OLD_1PM, date="12/30/2026")
+        for missing in (False, True):
+            with self.subTest(missing=missing):
+                _subject, body = self.run_audit(
+                    xml=xml,
+                    api=json.dumps(ports),
+                    missing=missing,
+                    extra=["--rss-outcome", "ok https://example.test/outcome"],
+                )
+                log_lines = self.log.splitlines()
+                start = log_lines.index("CBP API audit trail")
+                audit = "\n".join(log_lines[start:start + (4 if missing else 8)])
+                audits = [audit]
+                if not missing:
+                    audits.append("CBP API audit trail\n" + body.split("CBP API audit trail\n", 1)[1])
+                for text in audits:
+                    self.assertNotIn("http", text.lower())
+                    self.assertNotIn("example.test", text)
+                    self.assertIn("- RSS: fetched 2026-12-30 2:15:01 PM CST | ok", text)
+                if not missing:
+                    self.assertIn("passenger standard=At 1:00 pm CST", audits[0])
+                    self.assertIn("- CBP API: fetched 2026-12-30 2:15:04 PM CST | ok", body)
 
     def test_api_failure_is_recorded_once_and_alert_still_sends(self):
         # Regression: a failed API call either lost its error details or stopped the late alert.
@@ -1013,7 +1046,7 @@ class AuditTrailTests(unittest.TestCase):
                 subject, body = self.run_audit(xml=xml, api=error, extra=["--send"])
                 self.assertEqual(subject, "BWT: CBP wait-time report not updated for 2:00 PM")
                 self.assertIn(
-                    f"- CBP API: https://bwt.cbp.gov/api/bwtnew | fetched 2026-12-30 2:15:04 PM CST | {outcome}\n",
+                    f"- CBP API: fetched 2026-12-30 2:15:04 PM CST | {outcome}\n",
                     body,
                 )
                 api_calls = [cmd for cmd in self.calls if cmd[-1] == late.DEFAULT_API_URL]
@@ -1042,16 +1075,16 @@ class AuditTrailTests(unittest.TestCase):
         self.run_audit(xml=four_bridges(date="12/30/2026"))
         self.assertEqual(self.calls, [])
         self.assertIn(
-            "- CBP API: https://bwt.cbp.gov/api/bwtnew | fetched - | not fetched because not needed",
+            "- CBP API: fetched - | not fetched because not needed",
             self.log,
         )
         self.run_audit(xml=four_bridges(bm=OLD_1PM, date="12/30/2026"), live=json.dumps({"rss": four_bridges(date="12/30/2026")}))
         self.assertEqual([cmd[-1] for cmd in self.calls], [late.DEFAULT_LIVE_URL])
-        self.assertIn("bwt.cbp.gov/api/bwtnew | fetched - | not fetched because not needed", self.log)
+        self.assertIn("- CBP API: fetched - | not fetched because not needed", self.log)
 
         self.run_audit(missing=True)
         self.assertEqual(self.calls, [])
-        self.assertIn(f"- RSS: {late.CBP_FEED_URL} | fetched 2026-12-30 2:15:01 PM CST | HTTP error 503", self.log)
+        self.assertIn("- RSS: fetched 2026-12-30 2:15:01 PM CST | HTTP error 503", self.log)
         self.assertIn("not fetched because RSS unavailable", self.log)
 
     def test_audit_marks_closed_bridges_and_distinguishes_lagging_api(self):
