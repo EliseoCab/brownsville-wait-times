@@ -14,7 +14,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1250,6 +1250,90 @@ date() { printf '2026-12-30T14:15:01-0600\n'; }
                 )
         self.assertIn('--rss-fetched-at "$RSS_FETCHED_AT"', workflow)
         self.assertIn("Log audit trail for failed RSS fetch", workflow)
+
+
+class EarlyStampTests(unittest.TestCase):
+    """CBP sometimes stamps a report with the next hour before that hour begins."""
+
+    def assert_all_sources(self, now, stamp, expected):
+        def body(dt):
+            return f"Ready Lanes: At {dt.strftime('%I:%M %p').lstrip('0').lower()} {dt.tzname()} 10 min delay 1 lane(s) open"
+
+        def date_of(dt):
+            return dt.strftime("%m/%d/%Y")
+
+        def report(gateway):
+            bm = body(now)
+            return feed(
+                item(BM, "24 hrs/day", date_of(now), bm),
+                item(GW, "24 hrs/day", date_of(gateway), body(gateway)),
+            )
+
+        previous = now - timedelta(hours=1)
+        for source in ("rss", "live", "api"):
+            with self.subTest(source=source):
+                stale = report(previous)
+                xml = report(stamp) if source == "rss" else stale
+                live = report(stamp) if source == "live" else stale
+                api = [p for p in json.loads(api_json(date=date_of(stamp), gw=stamp.strftime("%I:%M %p").lstrip("0").lower())) if p["port_number"] == "535504"]
+                answers = {
+                    LIVE_URL: json.dumps({"bridges": {}, "rss": live}),
+                    API_URL: json.dumps(api) if source == "api" else "[]",
+                }
+
+                def fake_curl(cmd, **_kwargs):
+                    return unittest.mock.Mock(stdout=answers[cmd[-1]].encode("utf-8"))
+
+                log = io.StringIO()
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "cbp.xml"
+                    path.write_text(xml, encoding="utf-8")
+                    with (
+                        patch.dict(os.environ, {"GITHUB_OUTPUT": "", "LATE_REPORT_ALERT_RENEWED_ON": "2027-01-01"}),
+                        patch.object(late.subprocess, "run", fake_curl),
+                        patch("socket.socket", side_effect=AssertionError("network is blocked in tests")),
+                        patch.object(late, "deliver", side_effect=AssertionError("email is blocked in tests")),
+                        patch("sys.stdout", log),
+                    ):
+                        rc = late.main([
+                            "--cbp", str(path), "--now", now.isoformat(),
+                            "--state", str(Path(tmp) / "state.json"),
+                            "--live-url", LIVE_URL, "--api-url", API_URL,
+                        ])
+                self.assertEqual(rc, 0, log.getvalue())
+                status = "current" if expected else "late"
+                self.assertIn(f"\nGateway: {status} (", "\n" + log.getvalue())
+                if source == "api":
+                    lines = [line for line in log.getvalue().splitlines() if line.startswith("- 535504 Gateway:")]
+                    self.assertTrue(lines, log.getvalue())
+                    hour = f"{now.date().isoformat()} {late.clock_ampm_tz(late.expected_hour(now))}"
+                    for line in lines:
+                        self.assertTrue(line.endswith(f"API current for {hour}: {'yes' if expected else 'no'}"), line)
+
+    def test_next_hour_stamp_does_not_trigger_false_late_alert(self):
+        # Regression: on Jan 2, 2027 at 8:15 AM, Gateway's early 9:00 AM stamp caused a false late alert.
+        self.assert_all_sources(chicago(2027, 1, 2, 8, 15), chicago(2027, 1, 2, 9, 0), True)
+
+    def test_next_hour_stamp_across_midnight_is_current(self):
+        # Regression: accepting next-hour stamps must include midnight on the next day and year.
+        self.assert_all_sources(chicago(2026, 12, 31, 23, 15), chicago(2027, 1, 1, 0, 0), True)
+
+    def test_stamp_two_hours_ahead_is_still_late(self):
+        # Regression: accepting a stamp two or more hours ahead would hide a missing current report.
+        self.assert_all_sources(chicago(2027, 1, 2, 8, 15), chicago(2027, 1, 2, 10, 0), False)
+
+    def test_current_hour_and_other_dates_keep_existing_behavior(self):
+        # Regression: widening the window must not reject this hour or accept an earlier or unrelated date.
+        cases = [
+            ("current hour", chicago(2027, 1, 2, 8, 15), chicago(2027, 1, 2, 8, 0), True),
+            ("previous hour", chicago(2027, 1, 2, 8, 15), chicago(2027, 1, 2, 7, 0), False),
+            ("same hour next day", chicago(2027, 1, 2, 8, 15), chicago(2027, 1, 3, 8, 0), False),
+            ("next hour wrong day", chicago(2026, 12, 31, 23, 15), chicago(2027, 1, 2, 0, 0), False),
+            ("midnight earlier that day", chicago(2026, 12, 31, 23, 15), chicago(2026, 12, 31, 0, 0), False),
+        ]
+        for name, now, stamp, expected in cases:
+            with self.subTest(name=name):
+                self.assert_all_sources(now, stamp, expected)
 
 
 if __name__ == "__main__":

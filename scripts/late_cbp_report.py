@@ -8,8 +8,8 @@ Freshness comes from each bridge item's `At H:MM am/pm CST` stamp.
 RSS pubDate and the site KV last-fetch time are ignored.
 
 At :15 America/Chicago, an open bridge should show the current hour's
-stamp. A bridge is late if it still shows the previous hour, shows
-Update Pending, or has no stamp. Closed bridges, plus a short post-close
+stamp or the next hour's. A bridge is late if it still shows the previous hour,
+shows Update Pending, or has no stamp. Closed bridges, plus a short post-close
 grace, are skipped because their last stamp stays frozen.
 
 RSS is only half the answer: CBP's JSON API sometimes has the hour first.
@@ -150,7 +150,10 @@ def stamp_is_current_hour(stamp: datetime | None, now: datetime) -> bool:
         return False
     local_stamp = chicago_now(stamp)
     local_now = chicago_now(now)
-    return local_stamp.date() == local_now.date() and local_stamp.hour == local_now.hour
+    # CBP sometimes posts the next hour's report early. Use wall-clock hours.
+    next_hour = local_now.replace(tzinfo=None) + timedelta(hours=1)
+    stamp_hour = (local_stamp.date(), local_stamp.hour)
+    return stamp_hour in ((local_now.date(), local_now.hour), (next_hour.date(), next_hour.hour))
 
 
 def latest_label(pending: bool, stamp: datetime | None) -> str:
