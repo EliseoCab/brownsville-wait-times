@@ -56,7 +56,7 @@ export function escapeHtml(s) {
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
 }
-function plainText(text) {
+export function plainText(text) {
   return unescapeHtml(text).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Tests the bwt-updater Worker's CBP JSON fallback (cloudflare/updater/src/live.js) with a fake KV and fake fetch.
+// Tests how the bwt-updater Worker picks the newest report per bridge from CBP's JSON and RSS
+// (cloudflare/shared/live.js) with a fake KV and fake fetch.
 // No network, fixed clock. Each case names the regression it guards against.
 import assert from "node:assert/strict";
 import { refresh } from "../cloudflare/updater/src/index.js";
-import { API_URL, apiItems } from "../cloudflare/updater/src/live.js";
+import { API_URL, apiItems } from "../cloudflare/shared/live.js";
 import { bridgeWaits, parseBridgeItems } from "../cloudflare/shared/bake.js";
 
 // 2:mm pm in Brownsville (CST) on Dec 10 2026, unless a case passes another hour and day.
@@ -43,34 +44,46 @@ const api = (times, opts) => JSON.stringify([{ port_number: "070801" }, ...Objec
 const all = (time) => ({ bm: time, gateway: time, los_indios: time, veterans: time });
 
 function kvStore(entries = {}) {
-  return { entries, async get(k) { return entries[k] ?? null; }, async put(k, v) { entries[k] = v; } };
+  const writes = [];
+  return { entries, writes, async get(k) { return entries[k] ?? null; }, async put(k, v) { writes.push(k); entries[k] = v; } };
 }
 async function run({ kv = kvStore(), feed, json, now, flag = "1" }) {
   let calls = 0;
+  const before = kv.writes.length;
   globalThis.fetch = async (url) => {
     if (url === API_URL) {
       calls += 1;
       if (json instanceof Error) throw json;
       return json === undefined ? new Response("down", { status: 503 }) : new Response(json);
     }
-    if (url.includes("bwtRss")) return new Response(feed);
+    if (url.includes("bwtRss")) return feed === undefined ? new Response("down", { status: 503 }) : new Response(feed);
     if (url.endsWith("/xml/bwt.xml")) return new Response("<port>all</port>");
     throw new Error("unexpected fetch " + url);
   };
   await refresh({ BWT_KV: kv, CBP_API_FALLBACK: flag }, now);
   const read = (k) => (kv.entries[k] ? JSON.parse(kv.entries[k]) : null);
-  return { kv, calls, live: read("bwt-live.json"), fields: read("fields"), log: read("last-run").api };
+  const liveWrites = kv.writes.slice(before).filter((k) => k === "bwt-live.json" || k === "fields");
+  return { kv, calls, liveWrites, live: read("bwt-live.json"), fields: read("fields"), log: read("last-run").api };
 }
 const sources = (live) => Object.fromEntries(Object.entries(live.bridges).map(([id, b]) => [id, b.source]));
 const ALL_RSS = { bm: "rss", gateway: "rss", veterans: "rss", los_indios: "rss" };
+const ALL_API = { bm: "api", gateway: "api", veterans: "api", los_indios: "api" };
+const times = (live) => Object.fromEntries(Object.entries(live.bridges).map(([id, b]) => [id, b.report_time]));
 
-// Regression: downloading 134 KB of JSON when RSS already has this hour.
+// Regression: the JSON is skipped, or loses to RSS, when both have the same hour. CBP's own page shows the JSON.
 {
   const r = await run({ feed: rss(all("2:00 pm")), json: api(all("2:00 pm")), now: at(30) });
-  assert.equal(r.calls, 0);
-  assert.equal(r.log, "not needed");
-  assert.deepEqual(sources(r.live), ALL_RSS);
+  assert.equal(r.calls, 1);
+  assert.equal(r.log, "fetched (4 of 4 bridges have this hour)");
+  assert.deepEqual(sources(r.live), ALL_API);
   assert.equal(r.live.bridges.bm.report_time, "2026-12-10T20:00:00.000Z");
+  assert.deepEqual(r.live.bridges.bm.waits, { Vehicles: 25, Ready: "closed", Pedestrian: 0 });
+}
+
+// Regression: RSS that is newer than the JSON is ignored.
+{
+  const r = await run({ feed: rss(all("2:00 pm")), json: api(all("1:00 pm")), now: at(30) });
+  assert.deepEqual(sources(r.live), ALL_RSS);
   assert.deepEqual(r.live.bridges.bm.waits, { Vehicles: 10, Ready: "closed" });
 }
 
@@ -82,7 +95,7 @@ const ALL_RSS = { bm: "rss", gateway: "rss", veterans: "rss", los_indios: "rss" 
     now: at(30),
   });
   assert.equal(r.calls, 1);
-  assert.deepEqual(sources(r.live), { ...ALL_RSS, bm: "api" });
+  assert.deepEqual(sources(r.live), { ...ALL_API, gateway: "rss" });
   assert.equal(r.live.bridges.bm.report_time, "2026-12-10T20:00:00.000Z");
   assert.deepEqual(r.live.bridges.bm.waits, { Vehicles: 25, Ready: "closed", Pedestrian: 0 });
   assert.equal(r.live.bridges.gateway.waits.Vehicles, 10, "older JSON must not replace newer RSS");
@@ -90,35 +103,152 @@ const ALL_RSS = { bm: "rss", gateway: "rss", veterans: "rss", los_indios: "rss" 
   assert.match(r.fields.ports, /<strong>B&amp;M<\/strong>.*?Vehicles 25 min \(3 lanes open\)/);
   assert.equal(r.fields.long, "25 min");
   assert.equal(r.kv.entries["bwt.xml"].includes("25 min"), false, "bwt.xml stays CBP's RSS");
-  assert.equal(r.log, "fetched (1 of 2 late bridges current)");
-  assert.equal(r.kv.entries["api-hour"], undefined, "Gateway is still late, so a later run may try again");
+  assert.equal(r.log, "fetched (3 of 4 bridges have this hour)");
 }
 
-// Regression: a second fetch in the hour, or losing the JSON times on a run that skips it.
+// Regression: the old limits (not before :15, once an hour) come back and the site trails CBP by up to 30 minutes.
+{
+  const kv = kvStore({ "api-hour": "2026-12-10T20" });
+  for (const minute of [0, 5, 10, 14, 15, 20, 30, 45]) {
+    const r = await run({ kv, feed: rss(all("1:00 pm")), json: api(all("2:00 pm")), now: at(minute) });
+    assert.equal(r.calls, 1, `:${minute}`);
+    assert.deepEqual(sources(r.live), ALL_API, `:${minute}`);
+  }
+}
+
+// Regression: one failed JSON fetch puts a bridge back on older RSS times.
 {
   const kv = kvStore();
   const feed = rss(all("1:00 pm"));
-  const json = api(all("2:00 pm"));
-  const first = await run({ kv, feed, json, now: at(30) });
-  assert.equal(first.calls, 1);
-  assert.equal(kv.entries["api-hour"], "2026-12-10T20");
-  const second = await run({ kv, feed, json, now: at(45) });
-  assert.equal(second.calls, 0);
-  assert.equal(second.log, "already current this hour");
-  assert.equal(second.live.bridges.bm.source, "api");
-  // Next hour, RSS still has the older report: keep the JSON times until RSS passes them.
-  const third = await run({ kv, feed, json, now: at(0, 15) });
-  assert.equal(third.calls, 0);
-  assert.equal(third.log, "waiting for :15");
-  assert.equal(third.live.bridges.bm.source, "api");
-  const fourth = await run({ kv, feed: rss(all("3:00 pm")), json, now: at(5, 15) });
-  assert.deepEqual(sources(fourth.live), ALL_RSS);
+  await run({ kv, feed, json: api(all("2:00 pm")), now: at(30) });
+  const down = await run({ kv, feed, now: at(45) });
+  assert.match(down.log, /^failed, kept RSS: HTTP 503/);
+  assert.deepEqual(sources(down.live), ALL_API);
+  assert.deepEqual(down.liveWrites, []);
+  const sameHour = await run({ kv, feed: rss(all("2:00 pm")), now: at(50) });
+  assert.deepEqual(sources(sameHour.live), ALL_API, "RSS for the same hour does not swap the numbers");
+  const newer = await run({ kv, feed: rss(all("3:00 pm")), now: at(5, 15) });
+  assert.deepEqual(sources(newer.live), ALL_RSS);
 }
 
-// Regression: fetching before CBP has had 15 minutes to post.
+// Regression: a port missing from the JSON leaves that bridge without a report or stops the others.
 {
-  assert.equal((await run({ feed: rss(all("1:00 pm")), json: api(all("2:00 pm")), now: at(14) })).calls, 0);
-  assert.equal((await run({ feed: rss(all("1:00 pm")), json: api(all("2:00 pm")), now: at(15) })).calls, 1);
+  const { gateway: _gone, ...rest } = all("2:00 pm");
+  const r = await run({ feed: rss(all("2:00 pm")), json: api(rest), now: at(30) });
+  assert.deepEqual(sources(r.live), { ...ALL_API, gateway: "rss" });
+  assert.equal(r.live.bridges.gateway.waits.Vehicles, 10);
+}
+
+// Regression: RSS being down keeps a current JSON report off the site. Retry pauses are skipped, not slept.
+{
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn) => { queueMicrotask(fn); return 0; };
+  try {
+    const r = await run({ kv: kvStore({ "bwt.xml": rss(all("1:00 pm")) }), json: api(all("2:00 pm")), now: at(30) });
+    assert.deepEqual(sources(r.live), ALL_API);
+    assert.match(r.fields.ports, /Vehicles 25 min/);
+  } finally {
+    globalThis.setTimeout = realTimeout;
+  }
+}
+
+// Regression: a report posted early ("At 3:00 pm" at 2:15) is held back until the hour starts.
+for (const source of ["api", "rss"]) {
+  const kv = kvStore();
+  await run({ kv, feed: rss(all("2:00 pm")), json: api(all("2:00 pm")), now: at(5) });
+  const r = await run({
+    kv, now: at(15),
+    feed: rss(all(source === "rss" ? "3:00 pm" : "2:00 pm")), json: api(all(source === "api" ? "3:00 pm" : "2:00 pm")),
+  });
+  assert.equal(r.live.bridges.bm.report_time, "2026-12-10T21:00:00.000Z", source);
+  assert.equal(r.live.bridges.bm.source, source);
+}
+// Regression: at 11:15 pm an early "12:00 am" under today's Date line reads as 23 hours old.
+{
+  const r = await run({ feed: rss(all("11:00 pm")), json: api(all("12:00 am")), now: at(15, 23) });
+  assert.equal(r.live.bridges.bm.report_time, "2026-12-11T06:00:00.000Z");
+  assert.deepEqual(sources(r.live), ALL_API);
+}
+
+// Regression: a mistyped hour replaces a good report. At 2:15 pm "4:00 pm" is 2 hours ahead; "2:00 am" typed as
+// "pm" at 1 am is 13 hours ahead.
+{
+  const kv = kvStore();
+  const good = await run({ kv, feed: rss(all("2:00 pm")), json: api(all("2:00 pm")), now: at(5) });
+  for (const [label, feed, json] of [
+    ["both feeds", rss(all("4:00 pm"), { minutes: 99 }), api(all("4:00 pm"), { minutes: "99" })],
+    ["JSON only, RSS older", rss(all("1:00 pm")), api(all("4:00 pm"), { minutes: "99" })],
+    ["RSS only, JSON down", rss(all("6:00 pm"), { minutes: 99 }), undefined],
+  ]) {
+    const r = await run({ kv, feed, json, now: at(15) });
+    assert.deepEqual(r.live, good.live, label + ": keeps the last good reports");
+    assert.deepEqual(r.liveWrites, [], label);
+  }
+  // Only the bridge with the typo is held back.
+  const one = await run({ kv, feed: rss(all("2:00 pm")), json: api({ ...all("3:00 pm"), bm: "5:00 pm" }), now: at(20) });
+  assert.deepEqual(times(one.live), {
+    bm: "2026-12-10T20:00:00.000Z", gateway: "2026-12-10T21:00:00.000Z",
+    veterans: "2026-12-10T21:00:00.000Z", los_indios: "2026-12-10T21:00:00.000Z",
+  });
+  const night = kvStore();
+  await run({ kv: night, feed: rss(all("1:00 am")), json: api(all("1:00 am")), now: at(0, 1) });
+  const ampm = await run({ kv: night, feed: rss(all("1:00 am")), json: api(all("2:00 pm"), { minutes: "99" }), now: at(5, 1) });
+  assert.equal(ampm.live.bridges.bm.waits.Vehicles, 25, "am/pm typo");
+}
+// Regression: only saved JSON reports survive a typo; a saved RSS report is lost, with the JSON down or turned off.
+for (const flag of ["1", null]) {
+  const kv = kvStore();
+  const good = await run({ kv, feed: rss(all("2:00 pm")), now: at(5), flag });
+  const r = await run({ kv, feed: rss(all("4:00 pm"), { minutes: 99 }), now: at(15), flag });
+  assert.deepEqual(r.live, good.live);
+  assert.deepEqual(sources(r.live), ALL_RSS);
+}
+// Regression: the last good report is re-read as tonight's once its clock time comes round again the next day.
+{
+  const kv = kvStore();
+  const date = "12/11/2026";
+  const night = await run({ kv, feed: rss(all("11:00 pm"), { date }), json: api(all("11:00 pm"), { date }), now: at(5, 0, 11) });
+  assert.equal(night.live.bridges.bm.report_time, "2026-12-11T05:00:00.000Z", "last night's 11 pm, not a typo");
+  assert.equal(night.live.bridges.bm.waits.Vehicles, 25);
+  const r = await run({ kv, feed: rss(all("10:00 pm"), { date }), json: api(all("10:00 pm"), { date }), now: at(5, 22, 11) });
+  assert.equal(r.live.bridges.bm.report_time, "2026-12-12T04:00:00.000Z");
+}
+// Regression: with nothing good saved, a mistyped hour is shown as the report time, or the bridge disappears.
+{
+  const r = await run({ feed: rss(all("5:00 pm"), { minutes: 99 }), json: api(all("5:00 pm"), { minutes: "99" }), now: at(15) });
+  assert.equal(r.live.bridges.bm.report_time, null);
+  assert.equal(r.live.bridges.bm.waits.Vehicles, "pending");
+  assert.equal(Object.keys(r.live.bridges).length, 4);
+  assert.doesNotMatch(r.live.rss, /5:00 pm|99 min/);
+  const next = await run({ kv: r.kv, feed: rss(all("2:00 pm")), json: api(all("2:00 pm")), now: at(20) });
+  assert.equal(next.live.bridges.bm.waits.Vehicles, 25, "the corrected report replaces it");
+}
+
+// Regression: 168 runs a day rewrite the same reports. CBP's RSS has a new pubDate every time; that is not a change.
+{
+  const kv = kvStore();
+  const json = api(all("2:00 pm"));
+  const feed = (pubDate) => rss(all("1:00 pm")).replace(/<pubDate>.*?<\/pubDate>/, `<pubDate>${pubDate}</pubDate>`);
+  const first = await run({ kv, feed: feed("Thu, 10 Dec 2026 15:05:00 EST"), json, now: at(5) });
+  assert.deepEqual(first.liveWrites, ["fields", "bwt-live.json"]);
+  const same = await run({ kv, feed: feed("Thu, 10 Dec 2026 15:10:00 EST"), json, now: at(10) });
+  assert.deepEqual(same.liveWrites, []);
+  const wait = await run({ kv, feed: feed("Thu, 10 Dec 2026 15:15:00 EST"), json: api(all("2:00 pm"), { minutes: "40" }), now: at(15) });
+  assert.deepEqual(wait.liveWrites, ["fields", "bwt-live.json"], "one write each for a corrected wait");
+  assert.match(wait.fields.ports, /Vehicles 40 min/);
+  const stamp = await run({ kv, feed: feed("Thu, 10 Dec 2026 15:20:00 EST"), json: api(all("3:00 pm"), { minutes: "40" }), now: at(20) });
+  assert.deepEqual(stamp.liveWrites, ["fields", "bwt-live.json"], "one write each for a new hour");
+  // Same hour and waits, but the page also shows how many lanes are open.
+  const lanes = JSON.parse(api(all("3:00 pm"), { minutes: "40" }));
+  lanes[1].passenger_vehicle_lanes.standard_lanes.lanes_open = "4";
+  const opened = await run({ kv, feed: feed("Thu, 10 Dec 2026 15:30:00 EST"), json: JSON.stringify(lanes), now: at(30) });
+  assert.match(opened.fields.ports, /4 lanes open/);
+}
+// Regression: a damaged saved file stops every later write.
+{
+  const r = await run({ kv: kvStore({ "bwt-live.json": "{broken" }), feed: rss(all("2:00 pm")), json: api(all("2:00 pm")), now: at(30) });
+  assert.deepEqual(r.liveWrites, ["fields", "bwt-live.json"]);
+  assert.deepEqual(sources(r.live), ALL_API);
 }
 
 // Regression: a JSON outage or a changed format blanks the site or stops the RSS and all-ports updates.
@@ -135,7 +265,6 @@ for (const [label, json] of [
   assert.match(r.log, /^failed, kept RSS/, label);
   assert.deepEqual(sources(r.live), ALL_RSS, label);
   assert.match(r.fields.ports, /Vehicles 10 min/, label);
-  assert.equal(r.kv.entries["api-hour"], undefined, label);
   assert.ok(r.kv.entries["bwt-all.xml"], label);
 }
 
@@ -193,10 +322,17 @@ for (const [label, change] of [
   assert.deepEqual(sources(r.live), ALL_RSS, "turning it off drops the JSON times");
 }
 
-// Regression: closed bridges keep an old stamp, so the JSON would be fetched all night for nothing.
+// Regression: a bridge the JSON marks closed keeps showing its last wait while RSS lags.
 {
-  const feed = rss({ bm: "3:00 am", gateway: "3:00 am", los_indios: "9:00 pm", veterans: "11:00 pm" }, { date: "12/11/2026" });
-  assert.equal((await run({ feed, json: api(all("3:00 am")), now: at(30, 3, 11) })).calls, 0);
+  const kv = kvStore();
+  const feed = rss(all("2:00 pm"));
+  await run({ kv, feed, json: api(all("2:00 pm")), now: at(5) });
+  const closed = port("los_indios", "2:00 pm");
+  closed.passenger_vehicle_lanes.standard_lanes = CLOSED;
+  closed.pedestrian_lanes.standard_lanes = CLOSED;
+  const r = await run({ kv, feed, json: JSON.stringify([closed]), now: at(20) });
+  assert.deepEqual(r.live.bridges.los_indios.waits, { Vehicles: "closed", Ready: "closed", Pedestrian: "closed" });
+  assert.equal(r.live.bridges.bm.waits.Vehicles, 25, "other bridges keep their report");
 }
 
 // Regression: just after midnight a leftover "11:00 pm" under the new date reads as newer than "12:00 am".
@@ -237,4 +373,4 @@ for (const [label, change] of [
   assert.match(item.description, /Border Notice: <\/b>Bring ID &amp; papers$/);
 }
 
-console.log("updater JSON fallback: OK");
+console.log("updater JSON and RSS: OK");

@@ -17,7 +17,7 @@ Part of the **hybrid** data path:
 cd worker
 npm install
 npx wrangler login
-npx wrangler deploy
+npx wrangler deploy --var CBP_API_FALLBACK:1
 ```
 
 3. Wrangler prints a URL like:
@@ -51,7 +51,7 @@ On the live page, after hard-refresh, **Refresh times** should show **Live · CB
 
 ## What the Worker does
 
-- `GET /` — CBP Brownsville RSS (cached ~2 minutes at the edge)
+- `GET /` (or `/bwt.xml`) — Brownsville RSS with the newest report per bridge from CBP's JSON or RSS (cached ~2 minutes at the edge); same code as the `bwt-updater` Worker, see [cloudflare/README.md](../cloudflare/README.md)
 - `GET /?fresh=1` — skip edge cache, hit CBP now
 - `GET /all` — national land-border XML (`bwt.cbp.gov/xml/bwt.xml`, cached ~3 minutes; used by the homepage's Other U.S. ports section)
 - `GET /all?fresh=1` — skip edge cache for the national feed
@@ -89,8 +89,10 @@ Over-limit requests return **429** with `Retry-After` and `X-RateLimit-*` header
 
 ```bash
 cd worker
-npx wrangler deploy
+npx wrangler deploy --var CBP_API_FALLBACK:1
 ```
+
+Without `--var CBP_API_FALLBACK:1` the Worker reads only CBP's RSS, not its JSON.
 
 No need to change `FEED_PROXY_URL` unless the workers.dev hostname changes.
 
@@ -117,7 +119,7 @@ cd worker
 npx wrangler secret put X_BEARER_TOKEN
 # paste the Bearer Token when prompted (no quotes)
 npx wrangler secret list   # should show X_BEARER_TOKEN
-npx wrangler deploy
+npx wrangler deploy --var CBP_API_FALLBACK:1
 ```
 
 ### Check

@@ -1,7 +1,7 @@
 // bwt-updater: replaces the GitHub Actions "Update CBP wait times" workflow.
 // Cron fetches both CBP feeds, validates them, and writes to KV only on success.
 import { buildFields, applyFields, MARKERS } from "../../shared/bake.js";
-import { buildLive } from "./live.js";
+import { fetchApi, mergeFeeds, sameReports } from "../../shared/live.js";
 
 const BWT_URL = "https://bwt.cbp.gov/api/bwtRss/HTML/44,43/42,45,44,43/42,45,43";
 const ALL_URL = "https://bwt.cbp.gov/xml/bwt.xml";
@@ -41,20 +41,21 @@ export async function refresh(env, now = Date.now()) {
     } else if (!log.bwt.startsWith("bake-error")) log.bwt = "rejected (no parsable stamp)";
   } else log.bwt = "fetch-failed (kept previous)";
 
-  // Newest report per bridge -> bwt-live.json and the baked homepage fields. If RSS failed, start from the last good one.
+  // Newest report per bridge (CBP's JSON or RSS) -> bwt-live.json and the baked homepage fields, only when a report
+  // changed. If RSS failed, start from the last good one.
   let baked = false;
   try {
     rss = rss || (await kv.get("bwt.xml"));
     if (rss) {
       const previous = await kv.get("bwt-live.json");
-      const { live, log: apiLog } = await buildLive(env, rss, previous, now);
-      log.api = apiLog;
-      const next = JSON.stringify(live);
-      if (next !== previous) {
-        // Fields first: if the second write fails, bwt-live.json still differs next run and both are written again.
+      const api = await fetchApi(env, now);
+      log.api = api.log;
+      const live = mergeFeeds(rss, api.items, previous, now);
+      if (!sameReports(previous, live, now)) {
+        // Fields first: if the second write fails, bwt-live.json is still old next run and both are written again.
         await kv.put("fields", JSON.stringify(buildFields(live.rss, now)));
         baked = true;
-        await kv.put("bwt-live.json", next);
+        await kv.put("bwt-live.json", JSON.stringify(live));
       }
     }
   } catch (e) {

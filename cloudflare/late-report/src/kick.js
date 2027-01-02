@@ -1,7 +1,7 @@
 /**
  * Hourly :15 kick for the late CBP wait-time report check.
  *
- * bwt-updater runs every 30 minutes and does not fire at :15. This Worker
+ * bwt-updater has its own schedule, which also includes :15. This Worker
  * only workflow_dispatches the GitHub Action that reads CBP's raw feed.
  * It does not write site KV and does not change bwt-updater.
  *
